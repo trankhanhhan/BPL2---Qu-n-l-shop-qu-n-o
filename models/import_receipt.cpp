@@ -2,11 +2,13 @@
 #include "import_receipt.h"
 #include <cmath>
 
+// Constructor mac dinh
 ImportReceipt::ImportReceipt()
     : importID(""),
     importDate(""),
     status(ImportStatus::Draft) {}
 
+// Constructor co tham so
 ImportReceipt::ImportReceipt(
     const string& id,
     const string& date)
@@ -14,7 +16,7 @@ ImportReceipt::ImportReceipt(
     importDate(date),
     status(ImportStatus::Draft) {}
 
-//Getter
+// Getter
 string ImportReceipt::getId() const {
     return importID;
 }
@@ -27,71 +29,89 @@ ImportStatus ImportReceipt::getStatus() const {
     return status;
 }
 
-const vector<ImportDetail>&
+const DoublyLinkedList<ImportDetail>&
 ImportReceipt::getDetails() const {
     return details;
 }
 
-//Add detail 
+// Add detail
 bool ImportReceipt::addDetail(const ImportDetail& detail) {
-    if (status != ImportStatus::Draft || detail.getID().empty() || detail.getVariantID().empty() || detail.getQuantity() <= 0) {
+    if (status != ImportStatus::Draft ||
+        detail.getID().empty() ||
+        detail.getVariantID().empty() ||
+        detail.getQuantity() <= 0) {
         return false;
     }
     if (findDetail(detail.getID()) != nullptr) {
         return false;
     }
-    double newTotal = calculateTotal() + detail.calculateTotal();
-    if (!isfinite(newTotal)) {
+
+    double detailTotal = detail.calculateTotal();
+    double newTotal = calculateTotal() + detailTotal;
+    if (!std::isfinite(detailTotal) ||
+        !std::isfinite(newTotal)) {
         return false;
     }
-    details.push_back(detail);
+    // [THEM] Kiem tra trung variantID
+    if (details.findIf(
+        [&](const ImportDetail& existing) {
+            return existing.getVariantID()
+                == detail.getVariantID();
+        }
+    ) != nullptr) {
+        return false;
+    }
+    details.pushBack(detail);
     return true;
 }
 
-//Delete detail 
+// Delete detail
 bool ImportReceipt::removeDetail(const string& detailID) {
     if (status != ImportStatus::Draft) {
         return false;
     }
-    for (auto it = details.begin();
-        it != details.end(); ++it) {
-        if (it->getID() == detailID) {
-            details.erase(it);
-            return true;
+    return details.removeIf(
+        [&detailID](const ImportDetail& detail) {
+            return detail.getID() == detailID;
         }
-    }
-    return false;
+    );
 }
 
-//Find detail
-const ImportDetail* ImportReceipt::findDetail(const string& detailID) const {
-    for (const ImportDetail& detail : details) {
-        if (detail.getID() == detailID) {
-            return &detail;
+// Find detail
+const ImportDetail*
+ImportReceipt::findDetail(const string& detailID) const {
+    return details.findIf(
+        [&detailID](const ImportDetail& detail) {
+            return detail.getID() == detailID;
         }
-    }
-    return nullptr;
+    );
 }
 
-//Calculate total
+// Calculate total
 double ImportReceipt::calculateTotal() const {
-    double total = 0;
-    for (const ImportDetail& detail : details) {
-        total += detail.calculateTotal();
-    }
+    double total = 0.0;
+    details.forEach(
+        [&total](const ImportDetail& detail) {
+            total += detail.calculateTotal();
+        }
+    );
     return total;
 }
 
-//Finished receipt
+// Finished receipt
 bool ImportReceipt::complete() {
-    if (status != ImportStatus::Draft || importID.empty() || importDate.empty() || details.empty() || !std::isfinite(calculateTotal())) {
+    if (status != ImportStatus::Draft ||
+        importID.empty() ||
+        importDate.empty() ||
+        details.empty() ||
+        !std::isfinite(calculateTotal())) {
         return false;
     }
     status = ImportStatus::Completed;
     return true;
 }
 
-//Deleted mark
+// Cancel receipt
 bool ImportReceipt::cancel() {
     if (status != ImportStatus::Completed) {
         return false;

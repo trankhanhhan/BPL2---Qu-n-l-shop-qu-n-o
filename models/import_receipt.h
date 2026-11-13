@@ -1,9 +1,11 @@
+
 #ifndef IMPORTRECEIPT_H
 #define IMPORTRECEIPT_H
 
 #include <string>
-#include <vector>
 #include "import_detail.h"
+#include "../structures/double_linked_list.h"
+
 using namespace std;
 
 enum class ImportStatus {
@@ -16,25 +18,28 @@ class ImportReceipt {
     private:
         string importID;
         string importDate;
-        vector<ImportDetail> details;
+        DoublyLinkedList<ImportDetail> details;
         ImportStatus status;
+
     public:
+        // Constructor
         ImportReceipt();
         ImportReceipt(const string& id,
                     const string& date);
-        //Getter
+        // Getter
         string getId() const;
         string getDate() const;
         ImportStatus getStatus() const;
-        const vector<ImportDetail>& getDetails() const;
-        //Setter
+        const DoublyLinkedList<ImportDetail>&
+        getDetails() const;
+        // Xu ly chi tiet
         bool addDetail(const ImportDetail& detail);
-        bool removeDetail(const string& detailId);
+        bool removeDetail(const string& detailID);
         const ImportDetail* findDetail(
-            const string& detailId) const;
-        //Calculate
+            const string& detailID) const;
+        // Calculate
         double calculateTotal() const;
-        //Status
+        // Status
         bool complete();
         bool cancel();
 };

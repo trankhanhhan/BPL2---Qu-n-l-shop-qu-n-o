@@ -9,11 +9,13 @@ Variant::Variant()
     stockQuantity(0),
     status(true) {}
 
-Variant::Variant(const string& id,
-                const string& productID,
-                const string& color,
-                const string&  size,
-                int stockQuantit) 
+Variant::Variant(
+    const string& id,
+    const string& productID,
+    const string& color,
+    const string& size,
+    int stockQuantity
+)
     : variantID(id),
     productID(productID),
     color(color),
