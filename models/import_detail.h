@@ -9,23 +9,23 @@ class ImportDetail {
         string importDetailID;
         string variantID;
         int quantity;
-        double importPrice;
+        long long importPrice;
     public:
         ImportDetail();
         ImportDetail(const string& id,
                     const string& variantID,
                     int quantity,
-                    double importPrice);
+                    long long importPrice);
         //Getter
         string getID() const;
         string getVariantID() const;
         int getQuantity() const;
-        double getImportPrice() const;
+        long long getImportPrice() const;
         //Setter
         bool setQuantity(int quantity);
-        bool setImportPrice(double price);
+        bool setImportPrice(long long price);
         //Calculate
-        double calculateTotal() const;
+        long long calculateTotal() const;
 };
 
 #endif

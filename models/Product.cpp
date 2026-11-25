@@ -1,5 +1,4 @@
 #include"Product.h"
-#include<cmath>
 
 Product::Product() 
     : productID(""), 
@@ -15,8 +14,8 @@ Product::Product(const string& id,
                 const string& categoryID,
                 const string& brand,
                 const string& material,
-                double importPrice,
-                double salePrice)
+                long long importPrice,
+                long long salePrice)
     : productID(id),
     productName(name),
     categoryID(categoryID),
@@ -50,11 +49,11 @@ string Product::getMaterial() const {
     return material;
 }
 
-double Product::getImportPrice() const {
+long long Product::getImportPrice() const {
     return importPrice;
 }
 
-double Product::getSalePrice() const {
+long long Product::getSalePrice() const {
     return salePrice;
 }
 
@@ -79,16 +78,16 @@ void Product::setMaterial(const string&  newMaterial) {
     material = newMaterial;
 }
 
-bool Product::setImportPrice(double price) {
-    if (!isfinite(price) || price < 0) {
+bool Product::setImportPrice(long long price) {
+    if (price < 0) {
         return false;
     }
     importPrice = price;
     return true;
 }
 
-bool Product::setSalePrice(double price) {
-    if(!isfinite(price) || price < 0) {
+bool Product::setSalePrice(long long price) {
+    if(price < 0) {
         return false;
     }
     salePrice = price;
@@ -104,4 +103,3 @@ void Product::softDelete() {
 void Product::restore() {
     status = true;
 }  
-

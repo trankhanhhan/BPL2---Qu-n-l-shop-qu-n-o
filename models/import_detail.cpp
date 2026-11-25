@@ -1,5 +1,5 @@
 #include "import_detail.h"
-#include <cmath>
+#include <climits>
 #include <stdexcept>
 
 ImportDetail::ImportDetail()
@@ -12,12 +12,13 @@ ImportDetail::ImportDetail(
         const string& id,
         const string& variantID,
         int quantity,
-        double importPrice) 
+        long long importPrice)
         : importDetailID(id),
         variantID(variantID),
         quantity(0),
         importPrice(0) {
-            if (id.empty() || variantID.empty() || quantity <= 0 || !isfinite(importPrice) || importPrice < 0 || !isfinite(quantity * importPrice)) {
+            if (id.empty() || variantID.empty() || quantity <= 0 ||
+                importPrice < 0 || importPrice > LLONG_MAX / quantity) {
             throw invalid_argument("Invalid import detail");
         }
         this->quantity = quantity;
@@ -37,21 +38,23 @@ int ImportDetail::getQuantity() const {
     return quantity;
 }
 
-double ImportDetail::getImportPrice() const {
+long long ImportDetail::getImportPrice() const {
     return importPrice;
 }
 
 //Setter
 bool ImportDetail::setQuantity(int newQuantity) {
-    if (newQuantity <= 0 || !isfinite(newQuantity * importPrice)) {
+    if (newQuantity <= 0 ||
+        (importPrice > 0 && newQuantity > LLONG_MAX / importPrice)) {
         return false;
     }
     quantity = newQuantity;
     return true;
 }
 
-bool ImportDetail::setImportPrice(double price) {
-    if (!isfinite(price) || price < 0 || !isfinite(quantity * price)) {
+bool ImportDetail::setImportPrice(long long price) {
+    if (price < 0 ||
+        (quantity > 0 && price > LLONG_MAX / quantity)) {
         return false;
     }
     importPrice = price;
@@ -59,6 +62,6 @@ bool ImportDetail::setImportPrice(double price) {
 }
 
 //Calculate
-double ImportDetail::calculateTotal() const {
+long long ImportDetail::calculateTotal() const {
     return quantity * importPrice;
 }

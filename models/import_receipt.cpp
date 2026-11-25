@@ -1,6 +1,6 @@
 
 #include "import_receipt.h"
-#include <cmath>
+#include <climits>
 
 // Constructor mac dinh
 ImportReceipt::ImportReceipt()
@@ -46,10 +46,8 @@ bool ImportReceipt::addDetail(const ImportDetail& detail) {
         return false;
     }
 
-    double detailTotal = detail.calculateTotal();
-    double newTotal = calculateTotal() + detailTotal;
-    if (!std::isfinite(detailTotal) ||
-        !std::isfinite(newTotal)) {
+    long long detailTotal = detail.calculateTotal();
+    if (detailTotal > LLONG_MAX - calculateTotal()) {
         return false;
     }
     // [THEM] Kiem tra trung variantID
@@ -88,8 +86,8 @@ ImportReceipt::findDetail(const string& detailID) const {
 }
 
 // Calculate total
-double ImportReceipt::calculateTotal() const {
-    double total = 0.0;
+long long ImportReceipt::calculateTotal() const {
+    long long total = 0;
     details.forEach(
         [&total](const ImportDetail& detail) {
             total += detail.calculateTotal();
@@ -103,8 +101,7 @@ bool ImportReceipt::complete() {
     if (status != ImportStatus::Draft ||
         importID.empty() ||
         importDate.empty() ||
-        details.empty() ||
-        !std::isfinite(calculateTotal())) {
+        details.empty()) {
         return false;
     }
     status = ImportStatus::Completed;

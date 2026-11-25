@@ -53,7 +53,7 @@ class ImportManager {
             const std::string& receiptID,
             const std::string& variantID,
             int quantity,
-            double importPrice,
+            long long importPrice,
             std::string& newDetailID
         );
         // Xoa chi tiet trong phieu Draft

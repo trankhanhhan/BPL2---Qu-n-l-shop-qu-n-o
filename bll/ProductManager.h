@@ -21,8 +21,8 @@ class ProductManager {
             const string& categoryID,
             const string& brand,
             const string& material,
-            double importPrice,
-            double salePrice,
+            long long importPrice,
+            long long salePrice,
             string& newID
         );
         //Nap du lieu cu
@@ -34,8 +34,8 @@ class ProductManager {
             const string& categoryID,
             const string& brand,
             const string& material,
-            double importPrice,
-            double salePrice
+            long long importPrice,
+            long long salePrice
         );
         bool deleteProduct(const string& id);
         bool restoreProduct(const string& id);

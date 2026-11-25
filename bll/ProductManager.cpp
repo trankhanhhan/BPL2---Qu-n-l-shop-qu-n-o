@@ -3,7 +3,6 @@
 #include "IDGenerator.h"
 #include "ManagerUtils.h"
 #include <climits>
-#include <cmath>
 
 // Constructor
 ProductManager::ProductManager(
@@ -16,8 +15,8 @@ bool ProductManager::addProduct(
     const string& categoryID,
     const string& brand,
     const string& material,
-    double importPrice,
-    double salePrice,
+    long long importPrice,
+    long long salePrice,
     string& newID) {
 
     // [THEM] Kiem tra danh muc
@@ -26,8 +25,6 @@ bool ProductManager::addProduct(
     if (ManagerUtils::isBlank(name) ||
         category == nullptr ||
         !category->getStatus() ||
-        !std::isfinite(importPrice) ||
-        !std::isfinite(salePrice) ||
         importPrice < 0 || salePrice < 0 ||
         nextNumber == INT_MAX) {
         return false;
@@ -57,8 +54,6 @@ bool ProductManager::addExisting(
     if (number <= 0 || number == INT_MAX ||
         category == nullptr ||
         ManagerUtils::isBlank(product.getName()) ||
-        !std::isfinite(product.getImportPrice()) ||
-        !std::isfinite(product.getSalePrice()) ||
         product.getImportPrice() < 0 ||
         product.getSalePrice() < 0 ||
         findByID(product.getID()) != nullptr) {
@@ -89,15 +84,13 @@ bool ProductManager::updateProduct(
     const string& categoryID,
     const string& brand,
     const string& material,
-    double importPrice,
-    double salePrice) {
+    long long importPrice,
+    long long salePrice) {
     const Category* category =
         categoryManager.findByID(categoryID);
     if (ManagerUtils::isBlank(name) ||
         category == nullptr ||
         !category->getStatus() ||
-        !std::isfinite(importPrice) ||
-        !std::isfinite(salePrice) ||
         importPrice < 0 || salePrice < 0) {
         return false;
     }

@@ -4,7 +4,6 @@
 #include "ManagerUtils.h"
 
 #include <climits>
-#include <cmath>
 
 // Constructor
 ImportManager::ImportManager(VariantManager& variants)
@@ -94,7 +93,7 @@ bool ImportManager::addDetail(
     const std::string& receiptID,
     const std::string& variantID,
     int quantity,
-    double importPrice,
+    long long importPrice,
     std::string& newDetailID) {
 
     ImportReceipt* receipt = findMutable(receiptID);
@@ -112,9 +111,8 @@ bool ImportManager::addDetail(
     if (variant == nullptr ||
         !variant->getStatus() ||
         quantity <= 0 ||
-        !std::isfinite(importPrice) ||
         importPrice < 0 ||
-        !std::isfinite(quantity * importPrice) ||
+        importPrice > LLONG_MAX / quantity ||
         nextDetailNumber == INT_MAX) {
         return false;
     }
@@ -191,8 +189,7 @@ bool ImportManager::validateStock(
     const ImportReceipt& receipt,
     bool increase) const {
 
-    if (receipt.getDetails().empty() ||
-        !std::isfinite(receipt.calculateTotal())) {
+    if (receipt.getDetails().empty()) {
         return false;
     }
 
@@ -213,10 +210,7 @@ bool ImportManager::validateStock(
 
             if (variant == nullptr ||
                 !variant->getStatus() ||
-                quantity <= 0 ||
-                !std::isfinite(
-                    detail.calculateTotal()
-                )) {
+                quantity <= 0) {
                 valid = false;
                 return;
             }
@@ -425,9 +419,6 @@ bool ImportManager::addExisting(
                 seq == INT_MAX ||
                 detailIDExists(detail.getID()) ||
                 detail.getQuantity() <= 0 ||
-                !std::isfinite(
-                    detail.calculateTotal()
-                ) ||
                 variantManager.findByID(
                     detail.getVariantID()
                 ) == nullptr) {
@@ -465,8 +456,7 @@ bool ImportManager::addExisting(
         }
     );
 
-    if (!valid ||
-        !std::isfinite(receipt.calculateTotal())) {
+    if (!valid) {
         return false;
     }
 

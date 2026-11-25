@@ -38,7 +38,7 @@ class ImportReceipt {
         const ImportDetail* findDetail(
             const string& detailID) const;
         // Calculate
-        double calculateTotal() const;
+        long long calculateTotal() const;
         // Status
         bool complete();
         bool cancel();
