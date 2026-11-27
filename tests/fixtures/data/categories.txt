@@ -1,0 +1,2 @@
+DM001|Ao|1
+DM002|Phu kien|0

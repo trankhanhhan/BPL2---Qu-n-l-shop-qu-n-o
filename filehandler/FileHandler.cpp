@@ -1,0 +1,516 @@
+#include "FileHandler.h"
+#include "../bll/PasswordHasher.h"
+#include "../bll/ManagerUtils.h"
+#include "../bll/IDGenerator.h"
+#include <array>
+#include <algorithm>
+#include <initializer_list>
+#include <cmath>
+#include <fstream>
+#include <iomanip>
+#include <limits>
+#include <locale>
+#include <sstream>
+#include <stdexcept>
+
+namespace fs = std::filesystem;
+namespace {
+using Data = FileHandler::Data;
+using Fields = std::array<std::string, 8>;
+
+void require(bool ok, const std::string& message) {
+    if (!ok) throw std::runtime_error(message);
+}
+
+int number(const std::string& value) {
+    std::istringstream input(value);
+    input.imbue(std::locale::classic());
+    int result;
+    require(!value.empty() && value.front() != '+' &&
+            (input >> std::noskipws >> result) && input.eof() && result >= 0,
+            "So nguyen khong hop le");
+    return result;
+}
+
+double price(const std::string& value) {
+    std::istringstream input(value);
+    input.imbue(std::locale::classic());
+    double result;
+    require((input >> std::noskipws >> result) && input.eof() && std::isfinite(result) && result >= 0, "Gia khong hop le");
+    return result;
+}
+
+bool active(const std::string& value) {
+    require(value == "0" || value == "1", "Trang thai phai la 0 hoac 1");
+    return value == "1";
+}
+
+template<class T>
+const T* findID(const DoublyLinkedList<T>& items, const std::string& id) {
+    return items.findIf([&](const T& item) { return item.getID() == id; });
+}
+
+void checkID(const std::string& id, const std::string& prefix) {
+    int seq = ManagerUtils::sequenceOf(id, prefix);
+    require(seq > 0 && seq < INT_MAX, "Ma khong hop le: " + id);
+}
+
+template<class T>
+void uniqueID(const DoublyLinkedList<T>& items, const std::string& id, const std::string& prefix) {
+    checkID(id, prefix);
+    require(!findID(items, id), "Trung ma: " + id);
+}
+
+// File rong bieu dien danh sach rong. Dong chu thich khong phai ban ghi.
+template<class F>
+void readRows(const fs::path& path, unsigned count, F accept, bool legacyEmployee = false, bool* adminInitialized = nullptr) {
+    std::ifstream input(path, std::ios::binary);
+    require(input.is_open(), "Khong mo duoc " + path.string());
+    std::string line;
+    unsigned lineNo = 0;
+    try {
+        while (std::getline(input, line)) {
+            ++lineNo;
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (adminInitialized && line == "# ADMIN_INITIALIZED") *adminInitialized = true;
+            if (ManagerUtils::isBlank(line) || line.front() == '#') continue;
+            require(line.find('\r') == std::string::npos, "Ky tu xuong dong trong truong");
+            Fields fields;
+            // Dong cu co 6 truong: giu nhan vien, dung ma lam username cho kich hoat.
+            unsigned columns = count;
+            if (legacyEmployee && std::count(line.begin(), line.end(), '|') == 5) columns = 6;
+            size_t start = 0;
+            for (unsigned i = 0; i < columns; ++i) {
+                size_t end = line.find('|', start);
+                require((end == std::string::npos) == (i + 1 == columns), "Sai so truong");
+                fields[i] = line.substr(start, end - start);
+                start = end + 1;
+            }
+            if (legacyEmployee && columns == 6) fields[6] = fields[0];
+            accept(fields, lineNo);
+        }
+        require(!input.bad() && input.eof(), "Loi doc");
+    } catch (const std::exception& e) {
+        throw std::runtime_error(path.string() + ":" + std::to_string(lineNo) + ": " + e.what());
+    }
+}
+
+std::string priceText(double value) {
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << std::setprecision(std::numeric_limits<double>::max_digits10) << value;
+    return out.str();
+}
+
+// Moi lan goi ghi mot ban ghi TXT, truong dau tien la ma.
+void row(std::ostream& out, unsigned& lineNo, std::initializer_list<std::string> fields) {
+    ++lineNo;
+    bool first = true;
+    for (const std::string& value : fields) {
+        require(ManagerUtils::canStore(value), "Truong chua ky tu cam");
+        if (first) {
+            require(!value.empty() && value.front() != '#', "Ma ban ghi khong hop le");
+            first = false;
+        } else {
+            out << '|';
+        }
+        out << value;
+    }
+    out << '\n';
+}
+
+template<class F>
+void writeRows(const fs::path& path, F write) {
+    std::ofstream out;
+    unsigned lineNo = 0;
+    try {
+        out.exceptions(std::ios::failbit | std::ios::badbit);
+        out.open(path, std::ios::binary);
+        out.imbue(std::locale::classic());
+        write(out, lineNo);
+        out.close();
+    } catch (const std::exception& e) {
+        throw std::runtime_error(path.string() + ":" + std::to_string(lineNo) + ": " + e.what());
+    }
+}
+
+void loadCategories(const fs::path& dir, Data& d) {
+    readRows(dir / "categories.txt", 3, [&](const Fields& f, unsigned) {
+        Category item(f[0], f[1]);
+        if (!active(f[2])) item.softDelete();
+        require(d.categories.addExisting(item), "Danh muc sai hoac trung ma");
+    });
+}
+
+void saveCategories(const fs::path& dir, const Data& d) {
+    writeRows(dir / "categories.txt", [&](std::ostream& out, unsigned& lineNo) {
+        d.categories.getAll().forEach([&](const auto& item) {
+            row(out, lineNo, {item.getID(), item.getName(), std::to_string(item.getStatus())});
+        });
+    });
+}
+
+void loadProducts(const fs::path& dir, Data& d) {
+    readRows(dir / "products.txt", 8, [&](const Fields& f, unsigned) {
+        Product item(f[0], f[1], f[2], f[3], f[4], price(f[5]), price(f[6]));
+        if (!active(f[7])) item.softDelete();
+        require(d.products.addExisting(item), "San pham sai, trung ma hoac thieu danh muc");
+    });
+}
+
+void saveProducts(const fs::path& dir, const Data& d) {
+    writeRows(dir / "products.txt", [&](std::ostream& out, unsigned& lineNo) {
+        d.products.getAll().forEach([&](const auto& item) {
+            row(out, lineNo, {item.getID(), item.getName(), item.getCategoryID(), 
+                               item.getBrand(), item.getMaterial(), priceText(item.getImportPrice()), 
+                               priceText(item.getSalePrice()), std::to_string(item.getStatus())});
+        });
+    });
+}
+
+void loadVariants(const fs::path& dir, Data& d) {
+    readRows(dir / "variants.txt", 6, [&](const Fields& f, unsigned) {
+        Variant item(f[0], f[1], f[2], f[3], number(f[4]));
+        if (!active(f[5])) item.softDelete();
+        require(d.variants.addExisting(item), "Bien the sai, trung hoac thieu san pham");
+    });
+}
+
+void saveVariants(const fs::path& dir, const Data& d) {
+    writeRows(dir / "variants.txt", [&](std::ostream& out, unsigned& lineNo) {
+        d.variants.getAll().forEach([&](const auto& item) {
+            row(out, lineNo, {item.getID(), item.getProductID(), item.getColor(), 
+                               item.getSize(), std::to_string(item.getStockQuantity()), std::to_string(item.getStatus())});
+        });
+    });
+}
+
+void loadCustomers(const fs::path& dir, Data& d) {
+    readRows(dir / "customers.txt", 6, [&](const Fields& f, unsigned) {
+        uniqueID(d.customers, f[0], "KH");
+        Customer item(f[0], f[1], f[2], f[3]);
+        item.setLoyaltyPoints(number(f[4]));
+        item.setStatus(active(f[5]));
+        d.customers.pushBack(item);
+    });
+}
+
+void saveCustomers(const fs::path& dir, const Data& d) {
+    writeRows(dir / "customers.txt", [&](std::ostream& out, unsigned& lineNo) {
+        d.customers.forEach([&](const auto& item) {
+            row(out, lineNo, {item.getID(), item.getName(), item.getPhone(), 
+                               item.getAddress(), std::to_string(item.getLoyaltyPoints()), std::to_string(item.getStatus())});
+        });
+    });
+}
+
+void loadEmployees(const fs::path& dir, Data& d) {
+    readRows(dir / "employees.txt", 8, [&](const Fields& f, unsigned) {
+        uniqueID(d.employees, f[0], "NV");
+        require(f[3] == "ADMIN" || f[3] == "EMPLOYEE", "Sai chuc vu");
+        Employees item(f[0], f[1], f[2], f[3]);
+        item.setAttendance(number(f[4]));
+        item.setStatus(active(f[5]));
+        require(!ManagerUtils::isBlank(f[6]) && !d.employees.findIf([&](const Employees& e) {
+            return e.getUsername() == f[6];
+        }), "Username rong hoac trung");
+        require(f[7].empty() || PasswordHasher::validFormat(f[7]), "Sai dinh dang passwordHash");
+        item.setUsername(f[6]);
+        item.setPasswordHash(f[7]);
+        d.employees.pushBack(item);
+    }, true);
+}
+
+void saveEmployees(const fs::path& dir, const Data& d) {
+    writeRows(dir / "employees.txt", [&](std::ostream& out, unsigned& lineNo) {
+        d.employees.forEach([&](const auto& item) {
+            row(out, lineNo, {item.getID(), item.getName(), item.getPhone(), 
+                               item.getPosition(), std::to_string(item.getAttendance()), std::to_string(item.getStatus()),
+                               item.getUsername(), item.getPasswordHash()});
+        });
+    });
+}
+
+void loadHistory(const fs::path& dir, Data& d) {
+    readRows(dir / "transaction_history.txt", 6, [&](const Fields& f, unsigned) {
+        uniqueID(d.history, f[0], "LS");
+        require(findID(d.employees, f[2]), "Thieu nhan vien");
+        require(f[3] == "IMPORT" || f[3] == "EXPORT", "Sai loai giao dich");
+        bool importing = f[3] == "IMPORT";
+        require(importing ? d.imports.findByID(f[1]) != nullptr : findID(d.invoices, f[1]) != nullptr, "Thieu chung tu");
+        require(f[4] == "CREATED" || f[4] == "COMPLETED" || f[4] == "CANCELLED", "Sai hanh dong");
+        require(!ManagerUtils::isBlank(f[5]), "Thieu thoi gian");
+        auto action = f[4] == "CREATED" ? TransactionAction::Created :
+                      f[4] == "COMPLETED" ? TransactionAction::Completed : TransactionAction::Cancelled;
+        d.history.pushBack(TransactionHistory(f[0], f[1], f[2], importing ? TransactionType::Import : TransactionType::Export, action, f[5]));
+    }, false, &d.adminInitialized);
+}
+
+std::string typeText(TransactionType type) {
+    switch (type) {
+        case TransactionType::Import: return "IMPORT";
+        case TransactionType::Export: return "EXPORT";
+    }
+    return "";
+}
+
+std::string actionText(TransactionAction action) {
+    switch (action) {
+        case TransactionAction::Created: return "CREATED";
+        case TransactionAction::Completed: return "COMPLETED";
+        case TransactionAction::Cancelled: return "CANCELLED";
+    }
+    return "";
+}
+
+void saveHistory(const fs::path& dir, const Data& d) {
+    writeRows(dir / "transaction_history.txt", [&](std::ostream& out, unsigned& lineNo) {
+        // Dau khoi tao nam ngoai employees.txt de phat hien file nhan vien bi mat noi dung.
+        if (d.adminInitialized) {
+            out << "# ADMIN_INITIALIZED\n";
+            ++lineNo;
+        }
+        d.history.forEach([&](const auto& item) {
+            row(out, lineNo, {item.getID(), item.getDocumentID(), item.getEmployeeID(), 
+                               typeText(item.getType()), actionText(item.getAction()), item.getTimestamp()});
+        });
+    });
+}
+
+void loadImports(const fs::path& dir, Data& d) {
+    struct Pending {
+        ImportReceipt receipt;
+        std::string status;
+        unsigned line;
+    };
+    DoublyLinkedList<Pending> pending;
+    DoublyLinkedList<std::string> detailIDs;
+    auto headers = dir / "import_receipts.txt";
+    readRows(headers, 3, [&](const Fields& f, unsigned line) {
+        checkID(f[0], "PN");
+        require(!pending.findIf([&](const Pending& p) { return p.receipt.getId() == f[0]; }), "Trung ma chung tu");
+        require(!ManagerUtils::isBlank(f[1]), "Thieu ngay");
+        
+        pending.pushBack({ImportReceipt(f[0], f[1]), f[2], line});
+    });
+    readRows(dir / "import_details.txt", 5, [&](const Fields& f, unsigned) {
+        auto parent = pending.findIf([&](const Pending& p) { return p.receipt.getId() == f[0]; });
+        require(parent && d.variants.findByID(f[2]), "Thieu chung tu cha hoac bien the");
+        checkID(f[1], "CTPN");
+        require(!detailIDs.findIf([&](const std::string& id) { return id == f[1]; }), "Trung ma chi tiet");
+        require(parent->receipt.addDetail(ImportDetail(f[1], f[2], number(f[3]), price(f[4]))), "Chi tiet khong hop le");
+        detailIDs.pushBack(f[1]);
+    });
+    // Chi doi trang thai cua model, khong goi nghiep vu cap nhat ton kho.
+    pending.forEach([&](Pending& p) {
+        bool valid = p.status == "DRAFT" ||
+            (p.status == "CONFIRMED" && p.receipt.confirm()) ||
+            (p.status == "COMPLETED" && p.receipt.complete()) ||
+            (p.status == "CANCELLED" && p.receipt.cancel());
+        require(valid && d.imports.addExisting(p.receipt), headers.string() + ":" + std::to_string(p.line) + ": Chung tu khong hop le");
+        
+    });
+}
+
+void saveImports(const fs::path& dir, const Data& d) {
+    writeRows(dir / "import_receipts.txt", [&](std::ostream& out, unsigned& lineNo) {
+        out << "# NEXT " << d.imports.getNextNumber() << ' ' << d.imports.getNextDetailNumber() << '\n';
+        ++lineNo;
+        d.imports.getAll().forEach([&](const ImportReceipt& r) {
+            
+            const char* status = r.getStatus() == ImportStatus::Draft ? "DRAFT" :
+                r.getStatus() == ImportStatus::Confirmed ? "CONFIRMED" :
+                r.getStatus() == ImportStatus::Completed ? "COMPLETED" : "CANCELLED";
+            row(out, lineNo, {r.getId(), r.getDate(), status});
+        });
+    });
+    writeRows(dir / "import_details.txt", [&](std::ostream& out, unsigned& lineNo) {
+        d.imports.getAll().forEach([&](const ImportReceipt& r) {
+            r.getDetails().forEach([&](const ImportDetail& item) {
+                row(out, lineNo, {r.getId(), item.getID(), item.getVariantID(), 
+                               std::to_string(item.getQuantity()), priceText(item.getImportPrice())});
+            });
+        });
+    });
+}
+
+void loadInvoices(const fs::path& dir, Data& d) {
+    struct Pending {
+        InvoiceReceipt receipt;
+        std::string status;
+        unsigned line;
+    };
+    DoublyLinkedList<Pending> pending;
+    DoublyLinkedList<std::string> detailIDs;
+    auto headers = dir / "invoice_receipts.txt";
+    readRows(headers, 5, [&](const Fields& f, unsigned line) {
+        checkID(f[0], "HD");
+        require(!pending.findIf([&](const Pending& p) { return p.receipt.getID() == f[0]; }), "Trung ma chung tu");
+        require(!ManagerUtils::isBlank(f[1]), "Thieu ngay");
+        require(findID(d.customers, f[2]) && findID(d.employees, f[3]), "Thieu khach hang hoac nhan vien");
+        pending.pushBack({InvoiceReceipt(f[0], f[1], f[2], f[3]), f[4], line});
+    });
+    readRows(dir / "invoice_details.txt", 5, [&](const Fields& f, unsigned) {
+        auto parent = pending.findIf([&](const Pending& p) { return p.receipt.getID() == f[0]; });
+        require(parent && d.variants.findByID(f[2]), "Thieu chung tu cha hoac bien the");
+        checkID(f[1], "CTHD");
+        require(!detailIDs.findIf([&](const std::string& id) { return id == f[1]; }), "Trung ma chi tiet");
+        require(parent->receipt.addDetail(InvoiceDetail(f[1], f[0], f[2], number(f[3]), price(f[4]))), "Chi tiet khong hop le");
+        detailIDs.pushBack(f[1]);
+    });
+    // Chi doi trang thai cua model, khong goi nghiep vu cap nhat ton kho.
+    pending.forEach([&](Pending& p) {
+        bool valid = p.status == "DRAFT" ||
+            (p.status == "COMPLETED" && p.receipt.complete()) ||
+            (p.status == "CANCELLED" && p.receipt.cancel());
+        require(valid, headers.string() + ":" + std::to_string(p.line) + ": Chung tu khong hop le");
+        d.invoices.pushBack(p.receipt);
+    });
+}
+
+void saveInvoices(const fs::path& dir, const Data& d) {
+    writeRows(dir / "invoice_receipts.txt", [&](std::ostream& out, unsigned& lineNo) {
+        d.invoices.forEach([&](const InvoiceReceipt& r) {
+            require(!r.getDetails().empty() || r.getTotalAmount() == 0, "Hoa don co tong tien nhung thieu chi tiet");
+            const char* status = r.getStatus() == InvoiceStatus::Draft ? "DRAFT" :
+                r.getStatus() == InvoiceStatus::Completed ? "COMPLETED" : "CANCELLED";
+            row(out, lineNo, {r.getID(), r.getInvoiceDate(), r.getCustomerID(), 
+                               r.getEmployeeID(), status});
+        });
+    });
+    writeRows(dir / "invoice_details.txt", [&](std::ostream& out, unsigned& lineNo) {
+        d.invoices.forEach([&](const InvoiceReceipt& r) {
+            r.getDetails().forEach([&](const InvoiceDetail& item) {
+                row(out, lineNo, {r.getID(), item.getInvoice_detailID(), item.getVariantID(), 
+                               std::to_string(item.getQuantity()), priceText(item.getUnitPrice())});
+            });
+        });
+    });
+}
+
+void readData(const fs::path& dir, Data& d) {
+    loadCategories(dir, d);
+    loadProducts(dir, d);
+    loadVariants(dir, d);
+    loadCustomers(dir, d);
+    loadEmployees(dir, d);
+    loadImports(dir, d);
+    loadInvoices(dir, d);
+    loadHistory(dir, d);
+    // Tuong thich bo du lieu cu da co mat khau nhung chua luu dau khoi tao.
+    if (d.employees.findIf([](const Employees& e) { return !e.getPasswordHash().empty(); }))
+        d.adminInitialized = true;
+    if (d.adminInitialized) {
+        require(d.employees.findIf([](const Employees& e) {
+            return e.getStatus() && e.getPosition() == "ADMIN" && !e.getPasswordHash().empty();
+        }), "employees.txt: He thong da thiet lap nhung thieu Admin hoat dong co mat khau");
+    }
+    // Dong dau tuy chon luu bo dem ca khi chi tiet Draft cuoi da bi xoa.
+    std::ifstream input(dir / "import_receipts.txt");
+    std::string line;
+    if (std::getline(input, line) && line.rfind("# NEXT ", 0) == 0) {
+        std::istringstream values(line.substr(7));
+        int receipt, detail;
+        std::string extra;
+        require((values >> receipt >> detail) && !(values >> extra) &&
+                d.imports.restoreIDCounters(receipt, detail), "import_receipts.txt:1: Bo dem sai");
+    }
+}
+
+const char* files[] = {"categories.txt", "products.txt", "variants.txt", "customers.txt",
+    "employees.txt", "import_receipts.txt", "import_details.txt", "invoice_receipts.txt",
+    "invoice_details.txt", "transaction_history.txt"};
+}
+
+FileHandler::FileHandler(fs::path path) : directory(std::move(path)) {}
+
+namespace {
+std::string nextID(const std::string& prefix, int maximum) {
+    return maximum >= INT_MAX - 1 ? "" : IDGenerator::generate(prefix, maximum + 1);
+}
+
+template<class T>
+std::string nextRecordID(const DoublyLinkedList<T>& list, const std::string& prefix) {
+    int maximum = 0;
+    list.forEach([&](const T& item) {
+        maximum = std::max(maximum, ManagerUtils::sequenceOf(item.getID(), prefix));
+    });
+    return nextID(prefix, maximum);
+}
+}
+
+std::string FileHandler::Data::nextCustomerID() const { return nextRecordID(customers, "KH"); }
+std::string FileHandler::Data::nextEmployeeID() const { return nextRecordID(employees, "NV"); }
+std::string FileHandler::Data::nextInvoiceID() const { return nextRecordID(invoices, "HD"); }
+std::string FileHandler::Data::nextHistoryID() const { return nextRecordID(history, "LS"); }
+std::string FileHandler::Data::nextInvoiceDetailID() const {
+    int maximum = 0;
+    invoices.forEach([&](const InvoiceReceipt& receipt) {
+        receipt.getDetails().forEach([&](const InvoiceDetail& detail) {
+            maximum = std::max(maximum, ManagerUtils::sequenceOf(detail.getInvoice_detailID(), "CTHD"));
+        });
+    });
+    return nextID("CTHD", maximum);
+}
+
+bool FileHandler::loadAll(std::unique_ptr<Data>& data, std::string& error) const {
+    try {
+        auto next = std::make_unique<Data>();
+        readData(directory, *next);
+        data.swap(next);
+        error.clear();
+        return true;
+    } catch (const std::exception& e) {
+        error = e.what();
+        return false;
+    }
+}
+
+bool FileHandler::saveAll(const Data& d, std::string& error) const {
+    auto temp = directory / ".filehandler-tmp";
+    bool ownsTemp = false;
+    unsigned installed = 0;
+    try {
+        fs::create_directories(directory);
+        require(fs::create_directory(temp), "Thu muc tam da ton tai: " + temp.string());
+        ownsTemp = true;
+        saveCategories(temp, d);
+        saveProducts(temp, d);
+        saveVariants(temp, d);
+        saveCustomers(temp, d);
+        saveEmployees(temp, d);
+        saveImports(temp, d);
+        saveInvoices(temp, d);
+        saveHistory(temp, d);
+        Data checked;
+        readData(temp, checked);
+        auto backup = temp / "backup";
+        fs::create_directory(backup);
+        for (auto name : files) {
+            if (fs::exists(directory / name))
+                fs::copy_file(directory / name, backup / name);
+        }
+        for (auto name : files) {
+            fs::rename(temp / name, directory / name);
+            ++installed;
+        }
+        std::error_code cleanup;
+        fs::remove_all(temp, cleanup);
+        error.clear();
+        return true;
+    } catch (const std::exception& e) {
+        error = e.what();
+        try {
+            while (installed > 0) {
+                auto name = files[--installed];
+                auto old = temp / "backup" / name;
+                if (fs::exists(old)) fs::rename(old, directory / name);
+                else fs::remove(directory / name);
+            }
+            if (ownsTemp) fs::remove_all(temp);
+        } catch (const std::exception& rollback) {
+            error += std::string("; Loi khoi phuc: ") + rollback.what();
+        }
+        return false;
+    }
+}

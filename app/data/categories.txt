@@ -1,0 +1,10 @@
+DM001|Áo|1
+DM002|Phụ kiện|1
+DM003|Quần dài|1
+DM004|Chân váy|1
+DM005|Đầm|1
+DM006|Áo khoác|1
+DM007|Đồ thể thao|1
+DM008|Áo sơ mi|1
+DM009|Đồ mặc nhà|1
+DM010|Quần ngắn|1

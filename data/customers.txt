@@ -1,0 +1,50 @@
+KH001|Nguyễn An|0901000001|Đà Nẵng|2|1
+KH002|Lê Tâm|0901000002|Huế|0|0
+KH003|Võ Bảo Ngọc|0932000003|Hội An|0|1
+KH004|Đặng Bảo Ngọc|0932000004|Hà Nội|0|1
+KH005|Nguyễn Bảo Ngọc|0932000005|Đà Lạt|0|1
+KH006|Lê Bảo Ngọc|0932000006|Đà Nẵng|0|1
+KH007|Trần Phúc An|0932000007|Huế|0|1
+KH008|Phạm Phúc An|0932000008|Hội An|0|1
+KH009|Võ Phúc An|0932000009|Hà Nội|0|1
+KH010|Đặng Phúc An|0932000010|Đà Lạt|0|1
+KH011|Nguyễn Phúc An|0932000011|Đà Nẵng|0|1
+KH012|Lê Phúc An|0932000012|Huế|0|1
+KH013|Trần Minh Châu|0932000013|Hội An|0|1
+KH014|Phạm Minh Châu|0932000014|Hà Nội|0|1
+KH015|Võ Minh Châu|0932000015|Đà Lạt|0|1
+KH016|Đặng Minh Châu|0932000016|Đà Nẵng|0|1
+KH017|Nguyễn Minh Châu|0932000017|Huế|0|1
+KH018|Lê Minh Châu|0932000018|Hội An|0|1
+KH019|Trần Hoàng Nam|0932000019|Hà Nội|0|1
+KH020|Phạm Hoàng Nam|0932000020|Đà Lạt|0|1
+KH021|Võ Hoàng Nam|0932000021|Đà Nẵng|0|1
+KH022|Đặng Hoàng Nam|0932000022|Huế|0|1
+KH023|Nguyễn Hoàng Nam|0932000023|Hội An|0|1
+KH024|Lê Hoàng Nam|0932000024|Hà Nội|0|1
+KH025|Trần Gia Hân|0932000025|Đà Lạt|0|1
+KH026|Phạm Gia Hân|0932000026|Đà Nẵng|0|1
+KH027|Võ Gia Hân|0932000027|Huế|0|1
+KH028|Đặng Gia Hân|0932000028|Hội An|0|1
+KH029|Nguyễn Gia Hân|0932000029|Hà Nội|0|1
+KH030|Lê Gia Hân|0932000030|Đà Lạt|0|1
+KH031|Trần Tuấn Kiệt|0932000031|Đà Nẵng|0|1
+KH032|Phạm Tuấn Kiệt|0932000032|Huế|0|1
+KH033|Võ Tuấn Kiệt|0932000033|Hội An|0|1
+KH034|Đặng Tuấn Kiệt|0932000034|Hà Nội|0|1
+KH035|Nguyễn Tuấn Kiệt|0932000035|Đà Lạt|0|1
+KH036|Lê Tuấn Kiệt|0932000036|Đà Nẵng|0|1
+KH037|Trần Thanh Hà|0932000037|Huế|0|1
+KH038|Phạm Thanh Hà|0932000038|Hội An|0|1
+KH039|Võ Thanh Hà|0932000039|Hà Nội|0|1
+KH040|Đặng Thanh Hà|0932000040|Đà Lạt|0|1
+KH041|Nguyễn Thanh Hà|0932000041|Đà Nẵng|0|1
+KH042|Lê Thanh Hà|0932000042|Huế|0|1
+KH043|Trần Đức Anh|0932000043|Hội An|0|1
+KH044|Phạm Đức Anh|0932000044|Hà Nội|0|1
+KH045|Võ Đức Anh|0932000045|Đà Lạt|0|1
+KH046|Đặng Đức Anh|0932000046|Đà Nẵng|0|1
+KH047|Nguyễn Đức Anh|0932000047|Huế|0|1
+KH048|Lê Đức Anh|0932000048|Hội An|0|1
+KH049|Trần Thu Trang|0932000049|Hà Nội|0|1
+KH050|Phạm Thu Trang|0932000050|Đà Lạt|0|0

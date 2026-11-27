@@ -16,6 +16,24 @@ ImportReceipt::ImportReceipt(
     importDate(date),
     status(ImportStatus::Draft) {}
 
+// [THEM 1] Khoi phuc trang thai tu du lieu da luu
+ImportReceipt::ImportReceipt(
+    const string& id,
+    const string& date,
+    ImportStatus savedStatus
+)
+    : importID(id),
+    importDate(date),
+    status(savedStatus) {}
+
+// [THEM] Khoi phuc cac chi tiet truoc, sau do gan trang thai.
+// FileHandler phai doc/kiem tra du lieu hop le truoc khi goi constructor.
+ImportReceipt::ImportReceipt(const string& id, const string& date,
+                             ImportStatus savedStatus,
+                             const DoublyLinkedList<ImportDetail>& savedDetails)
+    : importID(id), importDate(date), details(savedDetails),
+      status(savedStatus) {}
+
 // Getter
 string ImportReceipt::getId() const {
     return importID;
@@ -77,6 +95,25 @@ bool ImportReceipt::removeDetail(const string& detailID) {
     );
 }
 
+// [THEM] Sua tren ban sao de tranh sua duoc mot nua neu du lieu sai.
+bool ImportReceipt::updateDetail(const string& detailID,
+                                 int quantity, double importPrice) {
+    if (status != ImportStatus::Draft) return false;
+    ImportDetail* detail = details.findIf(
+        [&detailID](const ImportDetail& d) { return d.getID() == detailID; });
+    if (detail == nullptr) return false;
+    if (quantity <= 0 || !std::isfinite(importPrice) || importPrice < 0 ||
+        !std::isfinite(quantity * importPrice)) return false;
+    ImportDetail changed(detailID, detail->getVariantID(), quantity, importPrice);
+    double newTotal = 0;
+    details.forEach([&](const ImportDetail& current) {
+        newTotal += (&current == detail ? changed : current).calculateTotal();
+    });
+    if (!std::isfinite(newTotal)) return false;
+    *detail = changed;
+    return true;
+}
+
 // Find detail
 const ImportDetail*
 ImportReceipt::findDetail(const string& detailID) const {
@@ -111,11 +148,27 @@ bool ImportReceipt::complete() {
     return true;
 }
 
-// Cancel receipt
+// [SUA] Chi huy phieu Draft; Completed luon duoc giu lam lich su.
 bool ImportReceipt::cancel() {
-    if (status != ImportStatus::Completed) {
+    if (status != ImportStatus::Draft) {
         return false;
     }
+    status = ImportStatus::Cancelled;
+    return true;
+}
+
+bool ImportReceipt::confirm() {
+    if (!complete()) return false;
+    status = ImportStatus::Confirmed;
+    return true;
+}
+bool ImportReceipt::lockConfirmed() {
+    if (status != ImportStatus::Confirmed) return false;
+    status = ImportStatus::Completed;
+    return true;
+}
+bool ImportReceipt::cancelConfirmed() {
+    if (status != ImportStatus::Confirmed) return false;
     status = ImportStatus::Cancelled;
     return true;
 }

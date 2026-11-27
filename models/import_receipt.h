@@ -10,6 +10,7 @@ using namespace std;
 
 enum class ImportStatus {
     Draft,
+    Confirmed,
     Completed,
     Cancelled
 };
@@ -26,6 +27,16 @@ class ImportReceipt {
         ImportReceipt();
         ImportReceipt(const string& id,
                     const string& date);
+        // [THEM 1] Constructor phuc vu khoi phuc du lieu
+        ImportReceipt(
+            const string& id,
+            const string& date,
+            ImportStatus savedStatus
+        );
+        // [THEM] Khoi phuc ca chi tiet va trang thai tu TXT (khong cap nhat kho).
+        ImportReceipt(const string& id, const string& date,
+                      ImportStatus savedStatus,
+                      const DoublyLinkedList<ImportDetail>& savedDetails);
         // Getter
         string getId() const;
         string getDate() const;
@@ -35,11 +46,16 @@ class ImportReceipt {
         // Xu ly chi tiet
         bool addDetail(const ImportDetail& detail);
         bool removeDetail(const string& detailID);
+        // [THEM] Cap nhat so luong/gia khi Draft; khong cap nhat kho.
+        bool updateDetail(const string& detailID, int quantity, double importPrice);
         const ImportDetail* findDetail(
             const string& detailID) const;
         // Calculate
         double calculateTotal() const;
         // Status
+        bool confirm();
+        bool lockConfirmed();
+        bool cancelConfirmed();
         bool complete();
         bool cancel();
 };

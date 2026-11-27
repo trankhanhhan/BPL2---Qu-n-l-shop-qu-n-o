@@ -17,6 +17,7 @@ Employees::Employees(const string& id,
                      const string& phone,
                      const string& position) {
     employeeID = id;
+    username = id;
     employeeName = name;
     employeePhone = phone;
     this->position = position;

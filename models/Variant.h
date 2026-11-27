@@ -5,6 +5,7 @@
 using namespace std;
 
 class Variant {
+    friend class VariantManager;
     private:
         string variantID;
         string productID;

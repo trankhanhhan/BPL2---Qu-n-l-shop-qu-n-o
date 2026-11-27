@@ -8,6 +8,10 @@
 
 namespace ManagerUtils {
 
+    inline bool canStore(const std::string& value) {
+        return value.find_first_of("|\r\n") == std::string::npos;
+    }
+
     // [THEM] Kiem tra chuoi rong
     inline bool isBlank(const std::string& value) {
         for (unsigned char c : value) {

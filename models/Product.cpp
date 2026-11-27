@@ -1,5 +1,6 @@
 #include"Product.h"
 #include<cmath>
+#include <stdexcept>
 
 Product::Product() 
     : productID(""), 
@@ -25,8 +26,9 @@ Product::Product(const string& id,
     importPrice(0),
     salePrice(0),
     status(true) {
-        setImportPrice(importPrice);
-        setSalePrice(salePrice);
+        if (!setImportPrice(importPrice) || !setSalePrice(salePrice)) {
+            throw std::invalid_argument("Invalid product price");
+        }
     }
 
 //Getter

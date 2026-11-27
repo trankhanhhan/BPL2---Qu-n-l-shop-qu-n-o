@@ -23,8 +23,8 @@ class InvoiceDetail {
         double getUnitPrice() const;
         double getTotalPrice() const;
         // Setter
-        void setQuantity(int newQuantity);
-        void setUnitPrice(double newUnitPrice);
+        bool setQuantity(int newQuantity);
+        bool setUnitPrice(double newUnitPrice);
 };
 
 #endif

@@ -1,5 +1,6 @@
 #include "Variant.h"
 #include<limits>
+#include <stdexcept>
 
 Variant::Variant()
     : variantID(""),
@@ -20,8 +21,10 @@ Variant::Variant(
     productID(productID),
     color(color),
     size(size),
-    stockQuantity(stockQuantity >= 0 ? stockQuantity : 0),
-    status(true) {}
+    stockQuantity(stockQuantity),
+    status(true) {
+    if (stockQuantity < 0) throw std::invalid_argument("Negative stock quantity");
+}
 
 //Getter
 string Variant::getID() const {
@@ -59,7 +62,7 @@ void Variant::setSize(const string& newSize) {
 
 //Increase Quantity
 bool Variant::increaseStock(int quantity) {
-    if(quantity <=0) {
+    if(!status || quantity <=0) {
         return false;
     }
     if(quantity > numeric_limits<int>::max() - stockQuantity) {

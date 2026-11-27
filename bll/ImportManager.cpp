@@ -81,7 +81,7 @@ bool ImportManager::createReceipt(
     receipts.pushBack(receipt);
 
     ++nextNumber;
-    newID = id;
+    newID.swap(id);
 
     return true;
 }
@@ -105,12 +105,9 @@ bool ImportManager::addDetail(
         return false;
     }
 
-    const Variant* variant =
-        variantManager.findByID(variantID);
-
+    // [SUA] Dung isVariantAvailable de kiem tra ca san pham/danh muc cha.
     // [THEM] Kiem tra du lieu chi tiet
-    if (variant == nullptr ||
-        !variant->getStatus() ||
+    if (!variantManager.isVariantAvailable(variantID) ||
         quantity <= 0 ||
         !std::isfinite(importPrice) ||
         importPrice < 0 ||
@@ -157,7 +154,7 @@ bool ImportManager::addDetail(
     }
 
     ++nextDetailNumber;
-    newDetailID = detailID;
+    newDetailID.swap(detailID);
 
     return true;
 }
@@ -183,204 +180,49 @@ bool ImportManager::removeDetail(
 }
 
 // =========================================
-// 5. KIEM TRA TON KHO
+// [THEM] SUA CHI TIET DRAFT
 // =========================================
-
-// [THEM] Kiem tra truoc khi thay doi kho
-bool ImportManager::validateStock(
-    const ImportReceipt& receipt,
-    bool increase) const {
-
-    if (receipt.getDetails().empty() ||
-        !std::isfinite(receipt.calculateTotal())) {
+bool ImportManager::updateDetail(const std::string& receiptID,
+                                const std::string& detailID,
+                                int quantity, double importPrice) {
+    ImportReceipt* receipt = findMutable(receiptID);
+    if (receipt == nullptr || receipt->getStatus() != ImportStatus::Draft)
         return false;
-    }
-
-    bool valid = true;
-
-    receipt.getDetails().forEach(
-        [&](const ImportDetail& detail) {
-            if (!valid) {
-                return;
-            }
-
-            const Variant* variant =
-                variantManager.findByID(
-                    detail.getVariantID()
-                );
-
-            int quantity = detail.getQuantity();
-
-            if (variant == nullptr ||
-                !variant->getStatus() ||
-                quantity <= 0 ||
-                !std::isfinite(
-                    detail.calculateTotal()
-                )) {
-                valid = false;
-                return;
-            }
-
-            int current = variant->getStockQuantity();
-
-            if (increase) {
-                // [THEM] Chong tran so int
-                if (quantity > INT_MAX - current) {
-                    valid = false;
-                }
-            } else {
-                // [THEM] Phai du hang de huy nhap
-                if (!variantManager.hasEnoughStock(
-                        detail.getVariantID(),
-                        quantity)) {
-                    valid = false;
-                }
-            }
-        }
-    );
-
-    return valid;
+    return receipt->updateDetail(detailID, quantity, importPrice);
 }
 
 // =========================================
-// 6. CAP NHAT VA HOAN TAC TON KHO
+// [SUA] 5. KIEM TRA KHO CHI KHI XAC NHAN
 // =========================================
-
-// [SUA QUAN TRONG] Thay rollback cu
-// bang co che dem so dong da xu ly
-bool ImportManager::applyStock(
-    const ImportReceipt& receipt,
-    bool increase) {
-
-    if (!validateStock(receipt, increase)) {
-        return false;
-    }
-
-    std::size_t applied = 0;
-    bool success = true;
-
-    // Buoc 1: Cap nhat tung chi tiet
-    receipt.getDetails().forEach(
-        [&](const ImportDetail& detail) {
-            if (!success) {
-                return;
-            }
-
-            bool ok = false;
-
-            if (increase) {
-                ok = variantManager.increaseStock(
-                    detail.getVariantID(),
-                    detail.getQuantity()
-                );
-            } else {
-                ok = variantManager.decreaseStock(
-                    detail.getVariantID(),
-                    detail.getQuantity()
-                );
-            }
-
-            if (ok) {
-                ++applied;
-            } else {
-                success = false;
-            }
-        }
-    );
-
-    if (success) {
-        return true;
-    }
-
-    // Buoc 2: Hoan tac dung nhung dong
-    // da duoc cap nhat thanh cong
-    receipt.getDetails().forEach(
-        [&](const ImportDetail& detail) {
-            if (applied == 0) {
-                return;
-            }
-
-            if (increase) {
-                // Da cong -> tru lai
-                variantManager.decreaseStock(
-                    detail.getVariantID(),
-                    detail.getQuantity()
-                );
-            } else {
-                // Da tru -> cong lai
-                variantManager.increaseStock(
-                    detail.getVariantID(),
-                    detail.getQuantity()
-                );
-            }
-
-            --applied;
-        }
-    );
-
-    return false;
+bool ImportManager::completeReceipt(const std::string& id) {
+    auto receipt = findMutable(id);
+    if (!receipt || receipt->getStatus() != ImportStatus::Draft ||
+        !std::isfinite(receipt->calculateTotal())) return false;
+    if (!variantManager.applyDocument(receipt->getDetails(), StockOperation::Receive)) return false;
+    return receipt->confirm();
 }
 
-// =========================================
-// 7. XAC NHAN PHIEU NHAP
-// =========================================
-
-bool ImportManager::completeReceipt(
-    const std::string& id) {
-
-    ImportReceipt* receipt = findMutable(id);
-
-    if (receipt == nullptr ||
-        receipt->getStatus() != ImportStatus::Draft ||
-        ManagerUtils::isBlank(receipt->getId()) ||
-        ManagerUtils::isBlank(receipt->getDate()) ||
-        receipt->getDetails().empty()) {
-        return false;
-    }
-
-    // [THEM] Chi cap nhat trang thai
-    // sau khi cong kho thanh cong
-    if (!applyStock(*receipt, true)) {
-        return false;
-    }
-
-    if (!receipt->complete()) {
-        // [LUU Y] Hoan tac neu Model
-        // tu choi chuyen trang thai
-        applyStock(*receipt, false);
-        return false;
-    }
-
-    return true;
+bool ImportManager::cancelReceipt(const std::string& id) {
+    auto receipt = findMutable(id);
+    if (!receipt) return false;
+    if (receipt->getStatus() == ImportStatus::Draft) return receipt->cancel();
+    if (receipt->getStatus() != ImportStatus::Confirmed ||
+        !variantManager.applyDocument(receipt->getDetails(), StockOperation::CancelImport)) return false;
+    return receipt->cancelConfirmed();
 }
 
-// =========================================
-// 8. HUY PHIEU NHAP
-// =========================================
-
-bool ImportManager::cancelReceipt(
-    const std::string& id) {
-
-    ImportReceipt* receipt = findMutable(id);
-
-    if (receipt == nullptr ||
-        receipt->getStatus() != ImportStatus::Completed) {
-        return false;
-    }
-
-    // [THEM] Tru lai ton kho da nhap
-    if (!applyStock(*receipt, false)) {
-        return false;
-    }
-
-    if (!receipt->cancel()) {
-        // [LUU Y] Hoan tac neu Model
-        // tu choi huy
-        applyStock(*receipt, true);
-        return false;
-    }
-
-    return true;
+// Lay danh sach can khoa truoc khi tru kho, tranh cap phat sau khi da tru.
+DoublyLinkedList<ImportReceipt*> ImportManager::matchingConfirmed(const DoublyLinkedList<InvoiceDetail>& lines) {
+    DoublyLinkedList<ImportReceipt*> matches;
+    receipts.forEach([&](ImportReceipt& r) {
+        if (r.getStatus() != ImportStatus::Confirmed) return;
+        if (lines.findIf([&](const InvoiceDetail& sale) {
+            return r.getDetails().findIf([&](const ImportDetail& entry) {
+                return entry.getVariantID() == sale.getVariantID();
+            }) != nullptr;
+        })) matches.pushBack(&r);
+    });
+    return matches;
 }
 
 // =========================================
@@ -401,12 +243,13 @@ bool ImportManager::addExisting(
         return false;
     }
 
-    // [THEM] Phieu Completed/Cancelled
-    // phai co it nhat mot chi tiet
+    // [SUA] Draft/Cancelled co the rong; Completed phai co chi tiet.
     if (receipt.getStatus() != ImportStatus::Draft &&
-        receipt.getDetails().empty()) {
-        return false;
-    }
+        receipt.getStatus() != ImportStatus::Confirmed &&
+        receipt.getStatus() != ImportStatus::Completed &&
+        receipt.getStatus() != ImportStatus::Cancelled) return false;
+    if ((receipt.getStatus() == ImportStatus::Completed || receipt.getStatus() == ImportStatus::Confirmed) &&
+        receipt.getDetails().empty()) return false;
 
     bool valid = true;
     int maxDetailNumber = nextDetailNumber - 1;
@@ -493,4 +336,17 @@ const DoublyLinkedList<ImportReceipt>&
 ImportManager::getAll() const {
 
     return receipts;
+}
+
+// [THEM] Bo dem de DAL luu rieng, tranh cap lai ID da xoa khoi Draft.
+int ImportManager::getNextNumber() const { return nextNumber; }
+int ImportManager::getNextDetailNumber() const { return nextDetailNumber; }
+bool ImportManager::restoreIDCounters(int savedNextNumber,
+                                    int savedNextDetailNumber) {
+    if (savedNextNumber < nextNumber ||
+        savedNextDetailNumber < nextDetailNumber ||
+        savedNextNumber <= 0 || savedNextDetailNumber <= 0) return false;
+    nextNumber = savedNextNumber;
+    nextDetailNumber = savedNextDetailNumber;
+    return true;
 }

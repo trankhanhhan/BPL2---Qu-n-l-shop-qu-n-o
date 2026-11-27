@@ -23,7 +23,7 @@ bool ProductManager::addProduct(
     // [THEM] Kiem tra danh muc
     const Category* category =
         categoryManager.findByID(categoryID);
-    if (ManagerUtils::isBlank(name) ||
+    if (!ManagerUtils::canStore(name) || !ManagerUtils::canStore(brand) || !ManagerUtils::canStore(material) || ManagerUtils::isBlank(name) ||
         category == nullptr ||
         !category->getStatus() ||
         !std::isfinite(importPrice) ||
@@ -93,7 +93,7 @@ bool ProductManager::updateProduct(
     double salePrice) {
     const Category* category =
         categoryManager.findByID(categoryID);
-    if (ManagerUtils::isBlank(name) ||
+    if (!ManagerUtils::canStore(name) || !ManagerUtils::canStore(brand) || !ManagerUtils::canStore(material) || ManagerUtils::isBlank(name) ||
         category == nullptr ||
         !category->getStatus() ||
         !std::isfinite(importPrice) ||

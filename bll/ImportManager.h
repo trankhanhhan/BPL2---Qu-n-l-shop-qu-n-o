@@ -3,6 +3,7 @@
 #define IMPORT_MANAGER_H
 
 #include <string>
+#include "../models/invoice_detail.h"
 
 #include "../models/import_receipt.h"
 #include "../structures/double_linked_list.h"
@@ -26,19 +27,9 @@ class ImportManager {
         bool detailIDExists(
             const std::string& detailID
         ) const;
-        // [THEM] Kiem tra toan bo ton kho
-        // increase = true: nhap kho
-        // increase = false: huy nhap
-        bool validateStock(
-            const ImportReceipt& receipt,
-            bool increase
-        ) const;
-        // [THEM] Cap nhat kho va hoan tac
-        // cac dong da xu ly neu co loi
-        bool applyStock(
-            const ImportReceipt& receipt,
-            bool increase
-        );
+        friend class InvoiceManager;
+        DoublyLinkedList<ImportReceipt*> matchingConfirmed(const DoublyLinkedList<InvoiceDetail>& lines);
+
     public:
         explicit ImportManager(
             VariantManager& variants
@@ -61,6 +52,10 @@ class ImportManager {
             const std::string& receiptID,
             const std::string& detailID
         );
+        // [THEM] Sua chi tiet khi Draft
+        bool updateDetail(const std::string& receiptID,
+                        const std::string& detailID,
+                        int quantity, double importPrice);
         // Tim kiem
         const ImportReceipt* findByID(
             const std::string& id
@@ -69,7 +64,7 @@ class ImportManager {
         bool completeReceipt(
             const std::string& id
         );
-        // Huy va hoan tac ton kho
+        // Draft: khong doi kho. Confirmed: tru lai so luong da nhap.
         bool cancelReceipt(
             const std::string& id
         );
@@ -78,6 +73,10 @@ class ImportManager {
         bool addExisting(
             const ImportReceipt& receipt
         );
+        // [THEM] Luu/khoi phuc bo dem ID bang DAL sau nay.
+        int getNextNumber() const;
+        int getNextDetailNumber() const;
+        bool restoreIDCounters(int savedNextNumber, int savedNextDetailNumber);
         // Lay danh sach chi doc
         const DoublyLinkedList<ImportReceipt>&
         getAll() const;

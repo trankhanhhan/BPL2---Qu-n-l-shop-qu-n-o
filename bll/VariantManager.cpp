@@ -19,7 +19,7 @@ bool VariantManager::addVariant(
 
     // [THEM] Kiem tra san pham hoat dong
     if (!productManager.isProductAvailable(productID) ||
-        ManagerUtils::isBlank(color) ||
+        !ManagerUtils::canStore(color) || !ManagerUtils::canStore(size) || ManagerUtils::isBlank(color) ||
         ManagerUtils::isBlank(size) ||
         stockQuantity < 0 ||
         nextNumber == INT_MAX) {
@@ -105,7 +105,7 @@ bool VariantManager::updateVariant(
     );
     if (variant == nullptr ||
         !variant->getStatus() ||
-        ManagerUtils::isBlank(color) ||
+        !ManagerUtils::canStore(color) || !ManagerUtils::canStore(size) || ManagerUtils::isBlank(color) ||
         ManagerUtils::isBlank(size)) {
         return false;
     }
@@ -233,4 +233,17 @@ bool VariantManager::hasActiveVariantInProduct(
 const DoublyLinkedList<Variant>&
 VariantManager::getAll() const {
     return variants;
+}
+
+// [THEM 2] Kiem tra ca bien the va san pham cha
+bool VariantManager::isVariantAvailable(
+    const string& id
+) const {
+    const Variant* variant = findByID(id);
+
+    return variant != nullptr &&
+        variant->getStatus() &&
+        productManager.isProductAvailable(
+            variant->getProductID()
+        );
 }

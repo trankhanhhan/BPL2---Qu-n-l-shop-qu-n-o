@@ -14,6 +14,8 @@ class Employees
         string position;
         bool status;
         int attendance;
+        string username;
+        string passwordHash;
 
     public:
         // Constructor
@@ -31,6 +33,11 @@ class Employees
         string getPosition() const;
         bool getStatus() const;
         int getAttendance() const;
+
+        const string& getUsername() const { return username; }
+        const string& getPasswordHash() const { return passwordHash; }
+        void setUsername(const string& value) { username = value; }
+        void setPasswordHash(const string& value) { passwordHash = value; }
 
         // Setter
         void setName(const string& name);

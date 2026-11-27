@@ -162,6 +162,18 @@ class DoublyLinkedList {
             }
         }
 
+        // Noi cac node da cap phat, khong the loi giua giao dich.
+        void append(DoublyLinkedList&& other) noexcept {
+            if (this == &other || !other.head) return;
+            if (tail) tail->next = other.head;
+            else head = other.head;
+            other.head->prev = tail;
+            tail = other.tail;
+            count += other.count;
+            other.head = other.tail = nullptr;
+            other.count = 0;
+        }
+
         // Lay so luong
         std::size_t size() const {
             return count;

@@ -12,7 +12,7 @@ CategoryManager::CategoryManager() {
 // Them danh muc
 bool CategoryManager::addCategory(
     const string& name, string& newID) {
-    if (ManagerUtils::isBlank(name) ||
+    if (!ManagerUtils::canStore(name) || ManagerUtils::isBlank(name) || categories.findIf([&](const Category& c) { return c.getName() == name; }) ||
         nextNumber == INT_MAX) {
         return false;
     }
@@ -37,6 +37,7 @@ bool CategoryManager::addExisting(
     );
     if (number <= 0 || number == INT_MAX ||
         ManagerUtils::isBlank(category.getName()) ||
+        categories.findIf([&](const Category& c) { return c.getName() == category.getName(); }) ||
         findByID(category.getID()) != nullptr) {
         return false;
     }
@@ -61,7 +62,9 @@ const Category* CategoryManager::findByID(
 // Sua ten danh muc
 bool CategoryManager::updateCategory(
     const string& id, const string& newName) {
-    if (ManagerUtils::isBlank(newName)) {
+    if (!ManagerUtils::canStore(newName) || ManagerUtils::isBlank(newName) || categories.findIf([&](const Category& c) {
+        return c.getID() != id && c.getName() == newName;
+    })) {
         return false;
     }
     //Su dung findIf ban tra ve T*
