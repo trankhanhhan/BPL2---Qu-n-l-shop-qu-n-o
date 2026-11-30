@@ -18,25 +18,22 @@ public:
     ShopManager(const ShopManager&) = delete;
     ShopManager& operator=(const ShopManager&) = delete;
     bool initialize();
-    bool loadAll();
-    bool saveAll();
     bool shutdown();
-    bool hasAdmin() const { return data && data->adminInitialized; }
-    bool needsAdminSetup() const { return saveAllowed && data && !hasAdmin(); }
+    bool hasAdmin() const { return accounts.adminInitialized; }
+    bool needsAdminSetup() const { return initialized && !hasAdmin(); }
     bool setupAdmin(const string& name, const string& phone, const string& username,
                     const string& password, const string& confirmation);
     bool login(const string& username, const string& password);
-    void logout() { auth.logout(); }
+    void logout();
     bool isLoggedIn() const { return auth.isLoggedIn(); }
     bool isAdmin() const { return auth.isAdmin(); }
+    bool hasPermission(Permission permission) const { return auth.hasPermission(permission); }
     string getCurrentEmployeeID() const { return auth.getCurrentEmployeeID(); }
     string currentEmployeeName() const {
         const Employees* employee = current();
         return employee ? employee->getName() : "";
     }
-    bool isVariantAvailable(const string& id) const {
-        return isLoggedIn() && data->variants.isVariantAvailable(id);
-    }
+    bool isVariantAvailable(const string& id) const;
     bool changePassword(const string& oldPassword, const string& newPassword);
     bool resetPassword(const string& id, const string& newPassword);
     bool renameUsername(const string& id, const string& username);
@@ -88,17 +85,45 @@ public:
     long double customerSpending(const string& id) const;
 private:
     FileHandler files;
-    std::unique_ptr<FileHandler::Data> data;
-    AuthManager auth;
-    string error;
-    bool persistAccounts(DoublyLinkedList<Employees>& previous);
-    bool saveAllowed = false;
-    bool sessionUsed = false;
+    using Operation = FileHandler::Operation;
+    mutable FileHandler::Data accounts;
+    mutable std::unique_ptr<FileHandler::Data> data;
+    mutable AuthManager auth;
+    mutable string error;
+    bool initialized = false;
+
+    bool refreshAccounts() const;
+    bool query(Operation operation, const string& document = {}) const;
+    bool read(Operation operation, const string& document = {}) const;
+    template<class Action>
+    bool mutate(Operation operation, Action action, const string& document = {}) {
+        if (!hasPermission(FileHandler::requiredPermission(operation)))
+            return result(false, "Khong du quyen");
+        FileHandler::Lock lock(files.getDirectory(), error);
+        data.reset();
+        if (!lock || !refreshAccounts() || !read(operation, document)) return false;
+        if (!action() || !files.write(operation, auth, *data, error)) {
+            data.reset();
+            return false;
+        }
+        if (operation == Operation::WriteEmployees || operation == Operation::ChangePassword) {
+            accounts.employees = std::move(data->employees);
+            auth.rebuild();
+            if (!auth.isLoggedIn()) logout();
+        }
+        data.reset();
+        return true;
+    }
+    template<class Action>
+    bool mutateWithID(Operation operation, string& id, Action action, const string& document = {}) {
+        string stagedID;
+        if (!mutate(operation, [&] { return action(stagedID); }, document)) return false;
+        id.swap(stagedID);
+        return true;
+    }
     const Employees* current() const;
-    bool admin() const;
     bool allowedInvoice(const string& id) const;
     bool result(bool ok, const string& message);
-    bool authorize(bool adminRequired);
     DoublyLinkedList<TransactionHistory> prepareLog(const string& id, TransactionType type,
                                                     TransactionAction action, const string& time) const;
     bool changeDocument(const string& id, TransactionType type, bool cancel);

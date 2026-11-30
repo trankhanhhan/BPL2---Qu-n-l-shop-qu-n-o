@@ -41,7 +41,7 @@ Grid* linesPage(ShopManager& shop,bool importing,QString id) {
             shop.customers(r.getCustomerID()).forEach([&](const Customer& c){
                 if(c.getID()==r.getCustomerID())customer=q(c.getName())+" · "+customer;
             });
-            shop.employees(r.getEmployeeID()).forEach([&](const Employees& e){
+            if (shop.hasPermission(Permission::ManageEmployees)) shop.employees(r.getEmployeeID()).forEach([&](const Employees& e){
                 if(e.getID()==r.getEmployeeID())employee=q(e.getName())+" · "+employee;
             });
             metadata="Shop quần áo PBL2\n"+when(r.getInvoiceDate())+"\nNhân viên: "+employee+"\nKhách hàng: "+customer+"\n";
@@ -112,11 +112,11 @@ Grid* linesPage(ShopManager& shop,bool importing,QString id) {
     auto confirm=g->button("Xác nhận",[=,&shop]{changeDocument(g,shop,importing,id,false);},[=]{return draft() && g->table->rowCount()>0;});
     auto cancel=g->button("Hủy phiếu",[=,&shop]{changeDocument(g,shop,importing,id,true);},[=,&shop]{
         auto s=g->property("status").toString();
-        return draft() || (importing?s=="Đã nhập kho":s=="Hoàn tất" && shop.isAdmin());
+        return draft() || (importing?s=="Đã nhập kho":s=="Hoàn tất" && shop.hasPermission(Permission::CancelCompletedInvoice));
     });
     confirm->setObjectName("primary");
     footer->addWidget(confirm);footer->addWidget(cancel);
-    if(!importing && shop.isAdmin()){
+    if(!importing && shop.hasPermission(Permission::ReadHistory)){
         auto audit=new QLabel;
         g->layout->addWidget(audit);
         auto read=g->read;
@@ -133,9 +133,13 @@ Grid* linesPage(ShopManager& shop,bool importing,QString id) {
 }
 }
 void showDocument(QWidget* parent,ShopManager& shop,bool importing,const QString& id) {
+    if (!shop.hasPermission(importing ? Permission::ManageImports : Permission::ReadInvoices)) return;
+    const auto code = id.toStdString();
+    if (importing ? shop.imports(code).empty() : shop.invoices(code).empty()) return;
     showPanel(parent,(importing?"Phiếu nhập ":"Hóa đơn ")+id,linesPage(shop,importing,id));
 }
 Grid* documentsPage(ShopManager& shop,bool importing,const QString& customer) {
+    if (!shop.hasPermission(importing ? Permission::ManageImports : Permission::ReadInvoices)) return nullptr;
     QStringList headers={"Mã chứng từ","Thời gian","Nhân viên"};
     if(!importing)headers<<"Khách hàng";
     headers<<"Tổng tiền"<<"Trạng thái";
@@ -147,19 +151,21 @@ Grid* documentsPage(ShopManager& shop,bool importing,const QString& customer) {
     if(importing)filter->addItem("Đã nhập kho");
     filter->addItems({"Hoàn tất","Đã hủy"});
     QComboBox* staff=nullptr;
-    if(!importing && shop.isAdmin()){
+    if(!importing && shop.hasPermission(Permission::ViewAllInvoices)){
         staff=g->filter("Mọi nhân viên");
         shop.employees().forEach([&](const Employees& e){staff->addItem(q(e.getName()),q(e.getID()));});
     }
     g->read=[=,&shop]{
         auto matches=[&](QString s){return !filter->currentIndex() || filter->currentText()==s;};
-        if(importing)shop.imports("","",period.first(),period.last()).forEach([&](const ImportReceipt& r){
-            if(!matches(state(r.getStatus())))return;
-            QString actor="—";
-            shop.history(r.getId(),"","","",TransactionAction::Created).forEach([&](const TransactionHistory& h){actor=q(h.getEmployeeID());});
-            g->row({q(r.getId()),when(r.getDate()),actor,money(r.calculateTotal()),state(r.getStatus())});
-        });
-        else shop.invoices("",customer.toStdString(),staff?staff->currentData().toString().toStdString():"",period.first(),period.last()).forEach([&](const InvoiceReceipt& r){
+        if(importing) {
+            const auto log = shop.history("", "", "", "", TransactionAction::Created, TransactionType::Import);
+            shop.imports("","",period.first(),period.last()).forEach([&](const ImportReceipt& r){
+                if(!matches(state(r.getStatus())))return;
+                auto entry = log.findIf([&](const TransactionHistory& h) { return h.getDocumentID() == r.getId(); });
+                QString actor = entry ? q(entry->getEmployeeID()) : QString("—");
+                g->row({q(r.getId()),when(r.getDate()),actor,money(r.calculateTotal()),state(r.getStatus())});
+            });
+        } else shop.invoices("",customer.toStdString(),staff?staff->currentData().toString().toStdString():"",period.first(),period.last()).forEach([&](const InvoiceReceipt& r){
             if(matches(state(r.getStatus())))g->row({q(r.getID()),when(r.getInvoiceDate()),q(r.getEmployeeID()),q(r.getCustomerID()),money(r.getTotalAmount()),state(r.getStatus())});
         });
     };
@@ -172,7 +178,7 @@ Grid* documentsPage(ShopManager& shop,bool importing,const QString& customer) {
     if(!importing)g->button("Tiếp tục bán",[=,&shop]{showPanel(g,"Bán hàng · "+g->cell(),salesPage(shop,g->cell()));g->reload();},[=]{return g->cell(statusColumn)=="Nháp";});
     g->button("Hủy chứng từ",[=,&shop]{changeDocument(g,shop,importing,g->cell(),true);},[=,&shop]{
         auto s=g->cell(statusColumn);
-        return s=="Nháp" || (importing?s=="Đã nhập kho":s=="Hoàn tất" && shop.isAdmin());
+        return s=="Nháp" || (importing?s=="Đã nhập kho":s=="Hoàn tất" && shop.hasPermission(Permission::CancelCompletedInvoice));
     });
     g->reload();return g;
 }

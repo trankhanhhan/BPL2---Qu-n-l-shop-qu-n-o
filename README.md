@@ -25,7 +25,8 @@ Copy-Item -LiteralPath .\data -Destination $demo -Recurse
 
 Ứng dụng mở màn hình thiết lập khi bộ dữ liệu chưa có tài khoản. Sau khi tạo
 Admin, đăng nhập lại bằng thông tin vừa đặt. Chức vụ được xác định từ tài khoản.
-Các thay đổi nghiệp vụ được lưu khi đăng xuất hoặc đóng cửa sổ chính.
+Mỗi thao tác lưu ngay các file liên quan khi thành công. Đăng xuất hủy phiên
+và giải phóng dữ liệu đã đọc.
 
 ## Các phần giao diện
 
@@ -56,8 +57,36 @@ Nhấp đúp vào `PBL2.exe` ở thư mục gốc để mở ứng dụng. Chư�
 .\tests\PBL2_Test.exe
 ```
 
-Chỉ mở một phiên làm việc trên cùng một thư mục TXT để tránh hai phiên lưu đè lên nhau.
-Có thể dùng bản sao dữ liệu như hướng dẫn ở trên để thử bản mới song song.
+### Kiểm thử phân quyền riêng
+
+```powershell
+cmake --build .\build-release --target test_security
+.\build-release\test_security.exe
+```
+
+Test tạo bản sao fixture trong thư mục tạm. Nó kiểm tra luồng đăng nhập,
+phân quyền, phạm vi hóa đơn, giá nhập, lưu chọn lọc, tồn kho và lịch sử.
+
+### Giới hạn của dữ liệu TXT
+
+Ứng dụng kiểm tra quyền trước khi đọc dữ liệu theo chức năng. Employee chỉ
+nhận hóa đơn của mình và chỉ thấy giá bán trong danh sách sản phẩm.
+Bản TXT cũ lưu dấu thiết lập Admin trong dòng chú thích đầu file lịch sử.
+Khi file tài khoản chưa có mật khẩu, ứng dụng kiểm tra dấu này để phát hiện
+trường hợp dữ liệu tài khoản đã bị mất.
+
+TXT không có chỉ mục nên bộ đọc phải duyệt
+qua các dòng để tìm bản ghi thuộc tài khoản. Khi xác nhận bán hàng, hệ thống
+đọc mã biến thể và trạng thái phiếu nhập để khóa các phiếu liên quan.
+
+Quyền trong ứng dụng chỉ áp dụng qua giao diện và API nghiệp vụ. Người có
+quyền đọc hoặc sửa thư mục TXT bằng Windows có thể xem, sao chép hoặc thay đổi
+dữ liệu. Quyền truy cập thư mục cần được giới hạn bằng tài khoản hệ điều hành.
+
+Ứng dụng khóa thư mục trong lúc đọc hoặc lưu, chuẩn bị file mới và giữ bản
+sao để khôi phục khi thao tác ghi thất bại. Nếu máy mất điện hoặc tiến trình
+bị dừng giữa lúc thay nhiều file, có thể phải khôi phục từ bản sao trong
+`.filehandler-tmp/backup` và xử lý khóa `.shop-lock` còn sót.
 
 - **Tồn kho → Thêm biến thể**: cạnh ô sản phẩm có nút thêm sản phẩm. Trong form sản phẩm có thể tạo danh mục. Mỗi form chọn lại đối tượng vừa lưu theo ID. Hủy form cha vẫn giữ bản ghi con đã lưu.
 - **Nhập hàng → Thêm dòng**: tạo biến thể ngay cạnh danh sách lựa chọn. **Bán hàng → Thêm khách hàng**: tạo và chọn khách trước khi lập hóa đơn.

@@ -1,4 +1,3 @@
-
 #ifndef PRODUCT_MANAGER_H
 #define PRODUCT_MANAGER_H
 

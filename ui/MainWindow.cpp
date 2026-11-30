@@ -10,6 +10,12 @@
 #include <QButtonGroup>
 
 namespace {
+const Permission pagePermissions[] = {
+    Permission::ReadCatalog, Permission::ManageCatalog, Permission::ReadCatalog,
+    Permission::ReadCatalog, Permission::ManageImports, Permission::ManageInvoices,
+    Permission::ReadInvoices, Permission::ReadCustomers, Permission::ManageEmployees,
+    Permission::ReadHistory, Permission::ReadReports
+};
 const QStringList titles = {"Tổng quan","Danh mục","Sản phẩm","Tồn kho","Nhập hàng","Bán hàng",
                             "Hóa đơn","Khách hàng","Nhân viên","Lịch sử giao dịch","Thống kê"};
 }
@@ -47,6 +53,7 @@ MainWindow::MainWindow(ShopManager& source) : shop(source) {
     slide->setDuration(170);
     slide->setEasingCurve(QEasingCurve::OutCubic);
     auto positionIndicator=[=](QPushButton* b,bool animate){
+        if (!b) return;
         QPoint end(b->x()+2,b->y()+(b->height()-indicator->height())/2);
         slide->stop();
         indicator->raise();
@@ -54,7 +61,7 @@ MainWindow::MainWindow(ShopManager& source) : shop(source) {
         slide->setStartValue(indicator->pos());slide->setEndValue(end);slide->start();
     };
     for (int i=0;i<titles.size();++i) {
-        if (!shop.isAdmin() && (i==1 || i==4 || i==8 || i==9 || i==10)) continue;
+        if (!shop.hasPermission(pagePermissions[i])) continue;
         auto button = new QPushButton(fluentIcon(icons[i]),titles[i]);
         button->setObjectName("nav");
         button->setCheckable(true);
@@ -78,6 +85,7 @@ MainWindow::MainWindow(ShopManager& source) : shop(source) {
     auto change = new QPushButton(fluentIcon("key"),"Đổi mật khẩu");
     nav->addWidget(change);
     connect(change,&QPushButton::clicked,this,[this]{
+        if (!shop.hasPermission(Permission::ChangePassword)) return;
         Form f(this,"Đổi mật khẩu");
         auto old = f.text("Mật khẩu hiện tại",{},true);
         auto next = f.text("Mật khẩu mới",{},true);
@@ -87,8 +95,7 @@ MainWindow::MainWindow(ShopManager& source) : shop(source) {
     auto logout = new QPushButton(fluentIcon("logout"),"Đăng xuất");
     nav->addWidget(logout);
     connect(logout,&QPushButton::clicked,this,[this]{
-        if (!confirmed(this,"Lưu dữ liệu và đăng xuất?")) return;
-        if (!shop.saveAll()) {QMessageBox::warning(this,"Lỗi lưu dữ liệu",q(shop.lastError()));return;}
+        if (!confirmed(this,"Đăng xuất?")) return;
         shop.logout();
         signedOut=true;
         close();
@@ -125,6 +132,7 @@ MainWindow::MainWindow(ShopManager& source) : shop(source) {
     openPage(0);
 }
 void MainWindow::openPage(int index) {
+    if (index < 0 || index >= titles.size() || !shop.hasPermission(pagePermissions[index])) return;
     QWidget* page = nullptr;
     switch(index) {
     case 0: page=dashboardPage(shop); break;
@@ -143,6 +151,7 @@ void MainWindow::openPage(int index) {
     case 9: page=historyPage(shop); break;
     case 10: page=dashboardPage(shop,true); break;
     }
+    if (!page) return;
     delete stack->currentWidget();
     stack->addWidget(page);
     fadePage(page);
@@ -155,6 +164,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
     } else event->accept();
 }
 void showPanel(QWidget* parent,QString title,QWidget* panel) {
+    if (!panel) return;
     QDialog dialog(parent);
     dialog.setWindowTitle(title);
     dialog.resize(980,580);

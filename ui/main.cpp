@@ -2,6 +2,8 @@
 #include "MainWindow.h"
 #include <QApplication>
 #include <QEventLoop>
+#include <QDir>
+#include <QFileInfo>
 #include "Fluent.h"
 #include <QMessageBox>
 
@@ -11,8 +13,15 @@ int main(int argc,char** argv) {
     applyFluentLight(app);
     app.setQuitOnLastWindowClosed(false);
     const auto args = app.arguments();
-    const QString path = args.size()>1 ? args[1] : QCoreApplication::applicationDirPath() + "/data";
-    ShopManager shop(std::filesystem::path(path.toStdWString()));
+    const QString path = args.size() > 1 ? args[1] : QCoreApplication::applicationDirPath() + "/../data";
+    const QString dataPath = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+    if (path.isEmpty() || !QFileInfo(dataPath).isDir()) {
+        QMessageBox::critical(nullptr, "Không thể mở dữ liệu",
+                              QStringLiteral("Không tìm thấy thư mục dữ liệu: %1")
+                                  .arg(QDir::toNativeSeparators(dataPath)));
+        return 1;
+    }
+    ShopManager shop(std::filesystem::path(dataPath.toStdWString()));
     if (!shop.initialize()) {
         QMessageBox::critical(nullptr,"Không thể mở dữ liệu",QString::fromStdString(shop.lastError()));
         return 1;

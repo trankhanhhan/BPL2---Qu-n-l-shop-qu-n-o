@@ -6,17 +6,12 @@
 #define CHECK(expr) do { if (!(expr)) throw std::runtime_error(std::string(__FILE__) + ":" + std::to_string(__LINE__) + " " #expr); } while(false)
 
 extern std::filesystem::path fixtureDirectory;
-inline std::unique_ptr<FileHandler::Data> readFixture() {
-    std::unique_ptr<FileHandler::Data> data;
-    std::string error;
-    if (!FileHandler(fixtureDirectory).loadAll(data,error)) throw std::runtime_error(error);
-    return data;
-}
 struct TestDirectory {
     std::filesystem::path path;
     TestDirectory();
     ~TestDirectory();
 };
+std::unique_ptr<FileHandler::Data> readFixture();
 
 void test_linked_list();
 void test_hash_table();

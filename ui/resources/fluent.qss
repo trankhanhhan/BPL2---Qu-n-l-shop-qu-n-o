@@ -44,6 +44,7 @@ QComboBox::down-arrow, QDateEdit::down-arrow { image: url(:/icons/down.png); wid
 
 QComboBox:hover, QAbstractSpinBox:hover { border-color: #A6B8C9; }
 QComboBox:disabled, QAbstractSpinBox:disabled { color: #8190A2; background: #F3F5F9; }
+QFrame#choicePopup { background: white; border: 1px solid #E0E6ED; border-radius: 8px; }
 QComboBox QAbstractItemView, QListView#choices { background: white; color: #172033; border: 1px solid #E0E6ED; border-radius: 8px; padding: 4px; outline: 0; selection-color: #172033; selection-background-color: #E5F1FB; }
 QListView#choices::item { min-height: 34px; padding: 0 10px; border: none; border-radius: 5px; }
 QListView#choices::item:hover { background: #F1F6FB; }

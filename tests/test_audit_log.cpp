@@ -9,5 +9,5 @@ void test_audit_log() {
     CHECK(shop.initialize() && shop.setupAdmin("Admin","0901111111","root","sample","sample") && shop.login("root","sample"));
     CHECK(shop.createImport(id) && !shop.completeImport(id) && shop.cancelImport(id));
     CHECK(shop.history(id).size()==2 && shop.history(id,shop.getCurrentEmployeeID(),"","",TransactionAction::Cancelled,TransactionType::Import).size()==1);
-    CHECK(shop.saveAll() && shop.loadAll() && shop.login("root","sample") && shop.history(id).size()==2);
+    CHECK(shop.initialize() && shop.login("root","sample") && shop.history(id).size()==2);
 }

@@ -1,4 +1,5 @@
 #include "test_support.h"
+#include "../bll/ShopManager.h"
 #include <chrono>
 #include <iostream>
 #ifdef _WIN32
@@ -17,6 +18,23 @@ TestDirectory::TestDirectory() {
 TestDirectory::~TestDirectory() {
     std::error_code error;
     fs::remove_all(path,error);
+}
+
+std::unique_ptr<FileHandler::Data> readFixture() {
+    TestDirectory temp;
+    fs::copy(fixtureDirectory, temp.path, fs::copy_options::recursive);
+    ShopManager shop(temp.path);
+    CHECK(shop.initialize() && shop.setupAdmin("Admin", "0901111111", "root", "sample", "sample"));
+    CHECK(shop.login("root", "sample"));
+    auto data = std::make_unique<FileHandler::Data>();
+    shop.categories().forEach([&](const Category& row) { CHECK(data->categories.addExisting(row)); });
+    shop.products().forEach([&](const Product& row) { CHECK(data->products.addExisting(row)); });
+    shop.variants().forEach([&](const Variant& row) { CHECK(data->variants.addExisting(row)); });
+    shop.imports().forEach([&](const ImportReceipt& row) { CHECK(data->imports.addExisting(row)); });
+    data->invoices = shop.invoices();
+    data->employees = shop.employees();
+    data->customers = shop.customers();
+    return data;
 }
 
 int main(int argc,char** argv) {

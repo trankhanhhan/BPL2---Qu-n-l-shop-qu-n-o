@@ -25,14 +25,14 @@ bool AuthManager::login(const string& username, const string& password) {
     auto employee = EmployeeManager(*data).findByID(entry->employeeID);
     if (!employee || !employee->getStatus() ||
         !PasswordHasher::verifyPassword(password, employee->getPasswordHash())) return false;
-    currentID = employee->getID();
+    session = Session{employee->getID()};
     return true;
 }
-void AuthManager::logout() { currentID.clear(); }
+void AuthManager::logout() { session.reset(); }
 
 const Employees* AuthManager::current() const {
-    if (!data || currentID.empty()) return nullptr;
-    auto employee = EmployeeManager(*data).findByID(currentID);
+    if (!data || !session) return nullptr;
+    auto employee = EmployeeManager(*data).findByID(session->employeeID);
     return employee && employee->getStatus() ? employee : nullptr;
 }
 bool AuthManager::isLoggedIn() const { return current() != nullptr; }
@@ -40,17 +40,9 @@ bool AuthManager::isAdmin() const {
     auto employee = current();
     return employee && employee->getPosition() == "ADMIN";
 }
-bool AuthManager::changePassword(const string& oldPassword, const string& newPassword) {
-    if (!isLoggedIn() || newPassword.empty()) return false;
-    auto employee = EmployeeManager(*data).findByID(currentID);
-    if (!PasswordHasher::verifyPassword(oldPassword, employee->getPasswordHash())) return false;
-    employee->setPasswordHash(PasswordHasher::hashPassword(newPassword));
-    return true;
-}
-bool AuthManager::resetPassword(const string& id, const string& newPassword) {
-    if (!isAdmin() || newPassword.empty()) return false;
-    auto employee = EmployeeManager(*data).findByID(id);
+bool AuthManager::hasPermission(Permission permission) const {
+    auto employee = current();
     if (!employee) return false;
-    employee->setPasswordHash(PasswordHasher::hashPassword(newPassword));
-    return true;
+    auto role = employee->getPosition() == "ADMIN" ? Role::Admin : Role::Employee;
+    return roleHasPermission(role, permission);
 }

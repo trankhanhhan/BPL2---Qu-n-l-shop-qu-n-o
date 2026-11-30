@@ -8,7 +8,7 @@ public:
     bool addLine(const string& invoice, const string& variant, int count, string& detail);
     bool editLine(const string& invoice, const string& detail, int count);
     bool removeLine(const string& invoice, const string& detail);
-    bool complete(const string& id);
+    bool complete(const string& id, bool lockImports = true);
     bool cancel(const string& id);
 private:
     FileHandler::Data& data;

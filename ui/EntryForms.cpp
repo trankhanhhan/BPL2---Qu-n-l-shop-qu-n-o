@@ -1,7 +1,7 @@
 #include "EntryForms.h"
 
 QString categoryForm(QWidget* parent, ShopManager& shop, QString id) {
-    if(!shop.isAdmin()) return {};
+    if(!shop.hasPermission(Permission::ManageCatalog)) return {};
     auto rows=shop.categories(id.toStdString());
     auto c=rows.findIf([&](const Category& item){return q(item.getID())==id;});
     Form f(parent,c?"Sửa danh mục":"Thêm danh mục");
@@ -13,7 +13,7 @@ QString categoryForm(QWidget* parent, ShopManager& shop, QString id) {
 }
 
 QString productForm(QWidget* parent, ShopManager& shop, QString id) {
-    if(!shop.isAdmin()) return {};
+    if(!shop.hasPermission(Permission::ManageCatalog)) return {};
     auto rows=shop.products(id.toStdString());
     auto p=rows.findIf([&](const Product& item){return q(item.getID())==id;});
     Form f(parent,p?"Sửa sản phẩm":"Thêm sản phẩm");
@@ -41,7 +41,7 @@ QString productForm(QWidget* parent, ShopManager& shop, QString id) {
 }
 
 QString variantForm(QWidget* parent, ShopManager& shop, QString product, QString id) {
-    if(!shop.isAdmin()) return {};
+    if(!shop.hasPermission(Permission::ManageCatalog)) return {};
     auto rows=shop.variants("","","",id.toStdString());
     auto v=rows.findIf([&](const Variant& item){return q(item.getID())==id;});
     Form f(parent,v?"Sửa biến thể":"Thêm biến thể");
@@ -65,6 +65,7 @@ QString variantForm(QWidget* parent, ShopManager& shop, QString product, QString
 }
 
 QString customerForm(QWidget* parent, ShopManager& shop, QString id) {
+    if (!shop.hasPermission(Permission::EditCustomers)) return {};
     auto rows=shop.customers(id.toStdString());
     auto c=rows.findIf([&](const Customer& item){return q(item.getID())==id;});
     Form f(parent,c?"Sửa khách hàng":"Thêm khách hàng");

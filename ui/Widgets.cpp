@@ -1,22 +1,12 @@
 #include "Widgets.h"
 #include "Fluent.h"
-#include <QListView>
+#include "SearchableComboBox.h"
 #include <QStyledItemDelegate>
 #include <QMouseEvent>
 #include <QPainter>
 
 QComboBox* choiceBox() {
-    auto box=new QComboBox;
-    auto list=new QListView;
-    list->setObjectName("choices");
-    list->setFrameShape(QFrame::NoFrame);
-    list->setMouseTracking(true);
-    box->setView(list);
-    box->setMaxVisibleItems(10);
-    auto popup=list->window();
-    popup->setWindowFlag(Qt::NoDropShadowWindowHint,true);
-    if(auto frame=qobject_cast<QFrame*>(popup)) frame->setFrameShape(QFrame::NoFrame);
-    return box;
+    return new SearchableComboBox;
 }
 
 namespace {

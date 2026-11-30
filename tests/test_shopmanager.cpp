@@ -56,7 +56,7 @@ void test_shopmanager() {
     CHECK(shop.addImportLine(receipt,v1,8,1,line) && shop.editImportLine(receipt,line,6,2));
     CHECK(shop.removeImportLine(receipt,line) && shop.addImportLine(receipt,v1,5,2,line));
     CHECK(stock(v1)==0 && shop.completeImport(receipt) && stock(v1)==5 && !shop.completeImport(receipt));
-    CHECK(shop.saveAll() && shop.loadAll() && shop.login("root","admin-test"));
+    CHECK(shop.initialize() && shop.login("root","admin-test"));
     CHECK(shop.cancelImport(receipt) && stock(v1)==0 && !shop.cancelImport(receipt));
     CHECK(shop.createImport(receipt) && shop.cancelImport(receipt) && !shop.cancelImport(receipt));
     string a=intake(v1,5), b=intake(v1,3), c=intake(v2,2);
@@ -92,7 +92,9 @@ void test_shopmanager() {
 
     for (int i=0; i<100; ++i) {
         CHECK(shop.createInvoice(customer,invoice));
-        CHECK(shop.addInvoiceLine(invoice,v1,1,line) && shop.completeInvoice(invoice) && shop.cancelInvoice(invoice));
+        if (!shop.addInvoiceLine(invoice,v1,1,line)) throw std::runtime_error("add line " + invoice + ": " + shop.lastError());
+        if (!shop.completeInvoice(invoice)) throw std::runtime_error("complete " + invoice + ": " + shop.lastError());
+        if (!shop.cancelInvoice(invoice)) throw std::runtime_error("cancel " + invoice + ": " + shop.lastError());
     }
     auto snapshots=shop.invoices("",customer);
     DoublyLinkedList<InvoiceReceipt> copied;
@@ -112,7 +114,7 @@ void test_shopmanager() {
     CHECK(!shop.cancelInvoice(next) && stock(v1)==before && stock(v2)==INT_MAX);
     CHECK(shop.cancelImport(large) && shop.cancelInvoice(next) && stock(v1)==8 && stock(v2)==2);
     std::ofstream(temp/"variants.txt",std::ios::app)<<"BT999|missing|x|s|-1|1\n";
-    CHECK(!shop.loadAll() && !shop.saveAll() && stock(v1)==8);
+    CHECK(shop.variants("", "", "", v1).empty() && shop.lastError().find("variants.txt") != string::npos);
     // Khoi tao bo du lieu hoan toan rong.
     for (const auto& entry : fs::directory_iterator(temp)) std::ofstream empty(entry.path(), std::ios::trunc);
     CHECK(shop.initialize() && shop.needsAdminSetup());

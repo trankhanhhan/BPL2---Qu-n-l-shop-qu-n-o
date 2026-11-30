@@ -29,7 +29,7 @@ void test_auth() {
     CHECK(shop.hasAdmin() && !shop.needsAdminSetup() && !shop.isLoggedIn());
     CHECK(!other.setupAdmin("Second","0900000000","again","new-secret","new-secret") && other.hasAdmin());
     CHECK(!shop.setupAdmin("Second","0900000000","again","new-secret","new-secret"));
-    CHECK(shop.loadAll() && !shop.login("Aa","wrong") && shop.login("Aa","first-secret"));
+    CHECK(shop.initialize() && !shop.login("Aa","wrong") && shop.login("Aa","first-secret"));
     CHECK(shop.isAdmin() && shop.getCurrentEmployeeID()=="NV003");
     CHECK(!shop.setEmployeeActive("NV003",false));
     CHECK(!shop.updateEmployee("NV003","Admin","0911000003","EMPLOYEE"));

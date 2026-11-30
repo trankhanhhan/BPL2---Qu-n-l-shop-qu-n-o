@@ -105,7 +105,7 @@ public:
         category = choiceBox();
         fillCategories();
         filters->addWidget(category,1);
-        if (shop.isAdmin()) {
+        if (shop.hasPermission(Permission::ManageCatalog)) {
             auto product = new QPushButton(fluentIcon("plus"),"Thêm sản phẩm");
             auto variant = new QPushButton(fluentIcon("plus"),"Thêm biến thể");
             filters->addWidget(product);
@@ -133,6 +133,7 @@ public:
         right->addWidget(seller);
         right->addWidget(label("Khách hàng"));
         customer = choiceBox();
+        customer->setSizeAdjustPolicy(QComboBox::AdjustToContents);
         fillCustomers({});
         right->addWidget(customer);
         auto commands = new QHBoxLayout;
@@ -211,7 +212,7 @@ private:
         customer->clear();
         customer->addItem("Chọn khách hàng…");
         shop.customers().forEach([&](const Customer& c){
-            if (c.getStatus()) customer->addItem(q(c.getName()+" · "+c.getID()),q(c.getID()));
+            if (c.getStatus()) customer->addItem(q(c.getName()+" | "+c.getID()+" | "+c.getPhone()),q(c.getID()));
         });
         if (!selected.isEmpty()) customer->setCurrentIndex(customer->findData(selected));
     }
@@ -228,15 +229,20 @@ private:
     void loadProducts() {
         clearRows(products);
         addButtons.clear();
+        const auto categories = shop.categories();
+        const auto variants = shop.variants();
         shop.products("",category->currentData().toString().toStdString()).forEach([&](const Product& p){
             if (!p.getStatus()) return;
+            bool categoryActive = categories.findIf([&](const Category& c) {
+                return c.getID() == p.getCategoryID() && c.getStatus();
+            });
             bool hasVariant=false;
-            shop.variants(p.getID()).forEach([&](const Variant& v){
-                if (!shop.isVariantAvailable(v.getID())) return;
+            variants.forEach([&](const Variant& v){
+                if (!categoryActive || v.getProductID() != p.getID() || !v.getStatus()) return;
                 hasVariant=true;
                 productCard(p,q(v.getID()),q(v.getColor()+" / "+v.getSize()),v.getStockQuantity());
             });
-            if (!hasVariant && shop.isAdmin()) productCard(p,{},"Chưa có biến thể",0);
+            if (!hasVariant && shop.hasPermission(Permission::ManageCatalog)) productCard(p,{},"Chưa có biến thể",0);
         });
         if (!products->count()) products->addWidget(label("Không tìm thấy sản phẩm.","subtle"));
         enableButtons();
@@ -326,7 +332,7 @@ private:
             title->setText("Hóa đơn "+q(r.getID())+" · "+state(r.getStatus()));
             if (active) customer->setCurrentIndex(customer->findData(q(r.getCustomerID())));
             QString employee=q(shop.currentEmployeeName());
-            if (shop.isAdmin()) shop.employees(r.getEmployeeID()).forEach([&](const Employees& e){
+            if (shop.hasPermission(Permission::ManageEmployees)) shop.employees(r.getEmployeeID()).forEach([&](const Employees& e){
                 if (e.getID()==r.getEmployeeID()) employee=q(e.getName());
             });
             seller->setText("Nhân viên bán hàng\n"+employee);
@@ -409,5 +415,7 @@ private:
 }
 
 QWidget* salesPage(ShopManager& shop,const QString& draft) {
+    if (!shop.hasPermission(Permission::ManageInvoices)) return nullptr;
+    if (!draft.isEmpty() && shop.invoices(draft.toStdString()).empty()) return nullptr;
     return new SalesView(shop,draft);
 }

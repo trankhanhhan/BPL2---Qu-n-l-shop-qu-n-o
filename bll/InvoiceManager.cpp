@@ -48,12 +48,12 @@ bool InvoiceManager::removeLine(const string& invoice, const string& detail) {
     auto receipt = find(invoice);
     return receipt && receipt->removeDetail(detail);
 }
-bool InvoiceManager::complete(const string& id) {
+bool InvoiceManager::complete(const string& id, bool lockImports) {
     auto r = find(id);
     if (!r || r->getStatus() != InvoiceStatus::Draft || !data.customers.findIf([&](const Customer& c) {
         return c.getID() == r->getCustomerID() && c.getStatus();
     })) return false;
-    auto matches = data.imports.matchingConfirmed(r->getDetails());
+    auto matches = lockImports ? data.imports.matchingConfirmed(r->getDetails()) : DoublyLinkedList<ImportReceipt*>{};
     if (!data.variants.applyDocument(r->getDetails(), StockOperation::Sell)) return false;
     r->complete();
     matches.forEach([](ImportReceipt* receipt) { receipt->lockConfirmed(); });

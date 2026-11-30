@@ -60,6 +60,7 @@ void note(QFrame* box,QString text) {
 }
 }
 QWidget* dashboardPage(ShopManager& shop,bool report) {
+    if (!shop.hasPermission(report ? Permission::ReadReports : Permission::ReadCatalog)) return nullptr;
     auto scroll=new QScrollArea;
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
@@ -102,7 +103,7 @@ QWidget* dashboardPage(ShopManager& shop,bool report) {
         auto metrics=new MetricCards;
         layout->addWidget(metrics);
         if(refreshed) fadePage(metrics);
-        if (!shop.isAdmin()) {
+        if (!shop.hasPermission(Permission::ReadReports)) {
             metrics->add("Sản phẩm",QString::number(shop.products().size()),"shirt");
             metrics->add("Khách hàng",QString::number(shop.customers().size()),"people");
             metrics->add("Hóa đơn của tôi",QString::number(shop.invoices().size()),"invoice");
@@ -178,6 +179,7 @@ QWidget* dashboardPage(ShopManager& shop,bool report) {
 }
 
 Grid* historyPage(ShopManager& shop) {
+    if (!shop.hasPermission(Permission::ReadHistory)) return nullptr;
     auto g=new Grid({"Mã lịch sử","Loại","Chứng từ","Thao tác","Nhân viên","Thời gian"});
     Period period(g);
     auto staff=g->filter("Mọi nhân viên");
